@@ -1,0 +1,211 @@
+import './style.css';
+import { ALPHABET, createRound } from './round.js';
+import { CATEGORIES, DIFFICULTIES, pickWord } from './words.js';
+import { drawArcade } from './art.js';
+
+const app = document.querySelector('#app');
+const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0 };
+const timers = [0, 30, 60, 90, 120];
+const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+let round;
+let clock;
+let previous;
+let board;
+
+function show(markup) {
+  clearInterval(clock);
+  board = null;
+  const moveFocus = app.hasChildNodes();
+  app.innerHTML = markup;
+  if (moveFocus) app.querySelector('h1')?.focus();
+}
+
+function menu() {
+  show(`
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="led"></span> HANGMAN ARCADE</div>
+        <h1 id="title" tabindex="-1">LAST<span>LETTER</span></h1>
+        <p>Guess the word before<br>you run out of lives.</p>
+      </div>
+      <div class="arcade-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
+    </section>
+    <section class="modes" aria-labelledby="mode-title">
+      <h2 class="section-title" id="mode-title">SELECT MODE</h2>
+      <button class="mode solo" data-action="configure">
+        <span class="mode-icon" aria-hidden="true">▶</span>
+        <span class="mode-copy"><strong>SOLO</strong><small>Pick a category and play</small></span>
+        <span class="mode-arrow" aria-hidden="true">→</span>
+      </button>
+      <div class="locked-modes">
+        <div class="mode locked"><span class="mode-icon" aria-hidden="true">×</span><strong>1V1</strong><small>COMING SOON</small></div>
+        <div class="mode locked"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>COMING SOON</small></div>
+      </div>
+    </section>`);
+  drawArcade(app.querySelector('canvas'));
+}
+
+function options(values, selected, label = (value) => value) {
+  return values.map((value) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
+}
+
+function configure() {
+  show(`
+    <section class="panel">
+      <button class="text-button" data-action="menu">← Main menu</button>
+      <h1 class="screen-title" tabindex="-1">SOLO SETUP</h1>
+      <form id="setup">
+        <div class="settings">
+          <label>Category<select name="category">${options(CATEGORIES, settings.category)}</select></label>
+          <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
+          <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
+          <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
+        </div>
+        <button class="primary" type="submit">START ROUND <span aria-hidden="true">▶</span></button>
+      </form>
+    </section>`);
+}
+
+function start() {
+  previous = pickWord(settings.category, settings.difficulty, previous);
+  round = createRound({ ...settings, answer: previous });
+  show(`
+    <section class="panel">
+      <button class="text-button" data-action="menu">← Main menu</button>
+      <h1 class="screen-title" tabindex="-1">${settings.category.toUpperCase()}</h1>
+      <div class="hud">
+        <span>${settings.difficulty.toUpperCase()}</span>
+        <span id="lives"></span><span id="timer"></span>
+      </div>
+      <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
+      <div id="word" class="word"></div>
+      <p id="feedback" class="feedback" role="status">Select a letter or type on your keyboard.</p>
+      <div class="keyboard" aria-label="Letter keyboard">${keyboard.map((row) => `
+        <div class="key-row">${[...row].map((key) => `<button class="key" data-letter="${key}">${key}</button>`).join('')}</div>
+      `).join('')}</div>
+      <div class="game-actions">
+        <form id="word-guess">
+          <label class="visually-hidden" for="guess">Full word guess</label>
+          <input id="guess" name="guess" required placeholder="Guess the word" maxlength="100" autocomplete="off">
+          <button type="submit">GUESS</button>
+        </form>
+        <button id="hint" data-action="hint">HINT · −1 LIFE</button>
+      </div>
+    </section>`);
+  board = {
+    canvas: app.querySelector('canvas'),
+    feedback: app.querySelector('#feedback'),
+    lives: app.querySelector('#lives'),
+    timer: app.querySelector('#timer'),
+    word: app.querySelector('#word'),
+    hint: app.querySelector('#hint'),
+    keys: app.querySelectorAll('[data-letter]'),
+  };
+  renderRound();
+  if (settings.seconds) clock = setInterval(updateClock, 125);
+}
+
+function updateClock(state = round.snapshot()) {
+  if (state.outcome !== 'playing') {
+    results(state);
+    return;
+  }
+  const time = state.secondsLeft;
+  board.timer.textContent = time === null ? 'TIMER OFF' : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+  board.timer.classList.toggle('danger', time !== null && time <= 10);
+}
+
+const feedbackText = {
+  correct: 'Correct guess!',
+  incorrect: 'Incorrect guess. One life lost.',
+  repeat: 'You already tried that guess.',
+  hint: 'Letter revealed. One life lost.',
+  invalid: 'Enter a letter or a word.',
+  unavailable: 'Hint unavailable.',
+};
+
+function renderRound(feedback) {
+  const state = round.snapshot();
+  if (state.outcome !== 'playing') {
+    results(state);
+    return;
+  }
+  const lost = settings.lives - state.remainingLives;
+  drawArcade(board.canvas, lost, settings.lives);
+  board.lives.textContent = `♥ ${state.remainingLives} / ${settings.lives}`;
+  board.word.setAttribute('aria-label', state.tiles.map((tile) => tile ?? 'blank').join(' '));
+  board.word.innerHTML = state.tiles.map((tile) => {
+    if (tile === ' ') return '|';
+    const status = tile === null ? 'hidden' : state.letters[tile] ?? 'punctuation';
+    return `<span class="tile ${status}">${tile === '&' ? '&amp;' : tile ?? ''}</span>`;
+  }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
+  if (feedback) board.feedback.textContent = feedbackText[feedback];
+  board.hint.disabled = !state.hintAvailable;
+  for (const key of board.keys) {
+    const status = state.letters[key.dataset.letter];
+    key.disabled = Boolean(status);
+    if (status) key.dataset.status = status;
+  }
+  updateClock(state);
+}
+
+function results(state) {
+  const win = state.outcome === 'won';
+  show(`
+    <section class="panel results">
+      <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
+      <h1 class="screen-title ${win ? 'success' : 'danger'}" tabindex="-1">${win ? 'VICTORY!' : 'GAME OVER'}</h1>
+      <p>${state.outcome === 'timeout' ? 'Time ran out. The answer was' : win ? 'You solved' : 'The answer was'}</p>
+      <p id="answer" class="answer"></p>
+      <dl class="stats">
+        <div><dt>TIME</dt><dd>${state.elapsed.toFixed(1)}s</dd></div>
+        <div><dt>ACCURACY</dt><dd>${state.accuracy === null ? '—' : `${state.accuracy}%`}</dd></div>
+        <div><dt>LIVES LEFT</dt><dd>${state.remainingLives} / ${settings.lives}</dd></div>
+      </dl>
+      <button class="primary" data-action="replay">PLAY AGAIN <span aria-hidden="true">▶</span></button>
+      <button class="text-button" data-action="menu">← Main menu</button>
+    </section>`);
+  app.querySelector('#answer').textContent = state.answer;
+  drawArcade(app.querySelector('canvas'), settings.lives - state.remainingLives, settings.lives);
+}
+
+function guess(action, value) {
+  renderRound(round.apply(action, value));
+}
+
+app.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { action, letter } = button.dataset;
+  if (letter) guess('letter', letter);
+  if (action === 'configure') configure();
+  if (action === 'menu') menu();
+  if (action === 'replay') start();
+  if (action === 'hint') guess('hint');
+});
+
+app.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  if (event.target.id === 'setup') {
+    Object.assign(settings, {
+      category: data.get('category'),
+      difficulty: data.get('difficulty'),
+      lives: Number(data.get('lives')),
+      seconds: Number(data.get('seconds')),
+    });
+    start();
+  } else if (event.target.id === 'word-guess') {
+    event.target.reset();
+    guess('word', data.get('guess'));
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (!board || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+    event.target.closest('input, textarea, select, [contenteditable]') || event.key.length !== 1) return;
+  const letter = event.key.toUpperCase();
+  if (ALPHABET.includes(letter)) guess('letter', letter);
+});
+
+menu();

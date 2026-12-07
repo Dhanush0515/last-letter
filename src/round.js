@@ -1,0 +1,90 @@
+export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const isLetter = (character) => ALPHABET.includes(character);
+const normalize = (value) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random } = {}) {
+  const startedAt = now();
+  const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
+  const letters = new Map();
+  const words = new Set();
+  const solution = answer.toUpperCase();
+  let remainingLives = lives;
+  let attempts = 0;
+  let correct = 0;
+  let hintUsed = false;
+  let outcome = 'playing';
+  let endedAt;
+
+  function finish(result, time = now()) {
+    outcome = result;
+    endedAt = time;
+  }
+
+  function expire(time) {
+    if (outcome === 'playing' && time >= deadline) finish('timeout', deadline);
+  }
+
+  function missingLetters() {
+    return [...new Set([...solution].filter((letter) => isLetter(letter) && !letters.has(letter)))];
+  }
+
+  function apply(action, value) {
+    expire(now());
+    if (outcome !== 'playing') return 'ended';
+    let feedback;
+    if (action === 'letter') {
+      const letter = value.toUpperCase();
+      if (letter.length !== 1 || !isLetter(letter)) return 'invalid';
+      if (letters.has(letter)) return 'repeat';
+      const hit = solution.includes(letter);
+      letters.set(letter, hit ? 'correct' : 'incorrect');
+      attempts++;
+      if (hit) correct++;
+      else remainingLives--;
+      feedback = hit ? 'correct' : 'incorrect';
+    } else if (action === 'word') {
+      const word = normalize(value);
+      if (!word) return 'invalid';
+      if (words.has(word)) return 'repeat';
+      words.add(word);
+      attempts++;
+      if (word === normalize(solution)) {
+        correct++;
+        for (const letter of missingLetters()) letters.set(letter, 'correct');
+      } else {
+        remainingLives--;
+      }
+      feedback = missingLetters().length ? 'incorrect' : 'correct';
+    } else if (action === 'hint') {
+      if (hintUsed || remainingLives <= 1) return 'unavailable';
+      const hidden = missingLetters();
+      letters.set(hidden[Math.floor(random() * hidden.length)], 'hint');
+      remainingLives--;
+      hintUsed = true;
+      feedback = 'hint';
+    } else {
+      return 'invalid';
+    }
+    if (!missingLetters().length) finish('won');
+    else if (!remainingLives) finish('lost');
+    return feedback;
+  }
+
+  function snapshot() {
+    const time = now();
+    expire(time);
+    return {
+      outcome,
+      tiles: [...solution].map((letter) => !isLetter(letter) || letters.has(letter) ? letter : null),
+      letters: Object.fromEntries(letters),
+      remainingLives,
+      hintAvailable: !hintUsed && remainingLives > 1 && outcome === 'playing',
+      secondsLeft: seconds ? Math.max(0, Math.ceil((deadline - (endedAt ?? time)) / 1000)) : null,
+      elapsed: ((endedAt ?? time) - startedAt) / 1000,
+      accuracy: attempts ? Math.round(correct * 100 / attempts) : null,
+      answer: outcome === 'playing' ? null : answer,
+    };
+  }
+
+  return { apply, snapshot };
+}
