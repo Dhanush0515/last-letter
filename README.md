@@ -1,6 +1,6 @@
 # Last Letter
 
-Last Letter v0.1 is a retro arcade Hangman game. Play solo across five categories and four difficulties, with 400 words and titles. The menu also shows 1v1 and Party as coming soon.
+Last Letter v0.3 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The five built-in categories and four difficulties contain 400 words and titles.
 
 ## Local development
 
@@ -11,27 +11,51 @@ npm ci
 npm run dev
 npm test
 npm run build
+npm start
 ```
 
-The development server listens on port 3000. The production build outputs static files to `dist/`. To try the production build locally, run `npm run preview`.
+Stop the developer server before running `npm start` on the same port. Both commands use `PORT` or default to 3000. The dev server combines Vite and Socket.IO on the same origin. The production server serves `dist/` and the Socket.IO endpoint; `GET /health` returns readiness. Checks use Node's test runner and real Socket.IO clients with a controlled clock.
 
-## How to play
+## Solo
 
-Choose a word pack, difficulty, 4–10 lives, and an optional timer. Click a letter or type it on your physical keyboard. Spaces, punctuation, and digits start visible. A correct letter reveals every occurrence. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. The full-word field ignores punctuation, spaces, and case.
+Choose a word pack, difficulty, 4–10 lives, and an optional timer. Click or type a letter to reveal every occurrence. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, and case.
 
-You can use one hint per round while you have at least two lives. The hint reveals a random hidden letter for one life. The results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
+You can use one hint per round while you have at least two lives. It reveals a random hidden letter for one life. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
 
-## Project structure
+## Online rooms
 
-- `src/round.js` owns the round rules and exposes action and snapshot methods without browser dependencies.
-- `src/words.js` owns category and difficulty packs and word selection.
-- `src/main.js` manages the solo screens and maps input to round actions.
-- `src/art.js` draws the original pixel character and progressively adds its parts as lives are lost.
+Choose a guest name and pixel avatar. Create a room or join using an invitation link or six-letter code. Rooms are unlisted; anyone with the code can join the lobby until it fills or the match starts. The host configures the mode, word pack, difficulty, lives, timer, 1/3/5/10 rounds, word source, and hints. Saving changed settings resets readiness. All players must be connected and ready to start. The host can remove players in the lobby and advance or replay a completed round or match. Players who disconnect can resume in the same browser tab for 90 seconds. When the host disconnects, the first connected player takes over.
 
-A future mode can provide its own word source and coordinate round actions outside the browser UI. The current version runs entirely in the browser.
+- **1v1** gives both players independent boards. With computer words both solve the same word. With player words each person submits the other's word.
+- **Independent race** gives two to six players the same secret and separate boards. Other players see progress counts and lives without seeing guesses or letters.
+- **Turn-based** gives players one shared board. A valid action advances the turn. A connected player has 15 seconds to act before losing a life and passing the turn. Disconnected and eliminated players are skipped.
+- **Shared-board race** lets eligible players guess simultaneously on one board. The server credits the first accepted reveal.
 
-## Render
+In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hints are optional, cost one life, and are available once per player per round while they have at least two lives. In the shared modes, everyone sees the hint and it awards no points. The server reveals answers in the round results only.
 
-For a future Render Static Site, use `npm ci && npm run build` as the build command and `dist` as the publish directory. Set a compatible Node.js version using the range above. No runtime variables or backend are required.
+## Scoring
+
+| Independent round component | Points |
+| --- | ---: |
+| Solve the word | 400 |
+| Remaining lives | 250 × remaining lives ÷ starting lives |
+| Accuracy | 200 × correct accepted guesses ÷ accepted guesses |
+| Speed on a solve | 150 × max(0, 1 − elapsed seconds ÷ speed window) |
+
+The speed window is the selected timer, or 90 seconds for untimed rounds. The server rounds the total once, for a maximum of 1,000. Repeated guesses and hints are excluded from guess accuracy. A player who forfeits an unfinished independent round scores zero.
+
+Independent round standings put finishers first, then sort by points and faster completion. Shared modes award 100 points for each distinct letter newly revealed by a correct guess, plus 300 for a correct full-word guess. The same letter cannot award points twice. Match standings sum round points and ties share a place. The final podium reflects match standings.
+
+## Deployment
+
+The repository includes a Blueprint for one free Render Web Service. It installs build dependencies, builds Vite, and runs the Node server on Render's assigned port. No secrets, external APIs, or database are required.
+
+Use one service instance. Rooms and session identifiers are in memory and are lost on process restart or service spin-down. Empty rooms expire after the reconnect window and inactive rooms after 30 minutes. Free Render services may sleep and take time to wake.
+
+## Structure
+
+- `src/round.js`, `src/words.js`, and `src/art.js` contain solo rules, built-in word packs, and the original Hangman art.
+- `server/rooms.js` owns membership, host permissions, and the public Socket.IO views. `server/match.js` owns round rules and scoring.
+- `src/online.js` renders online screens and sends moves to the server. `src/avatars.js` draws the original pixel avatars.
 
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).

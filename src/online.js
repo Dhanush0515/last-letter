@@ -1,0 +1,302 @@
+import { io } from 'socket.io-client';
+import { CATEGORIES, DIFFICULTIES } from './words.js';
+import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
+import { avatar } from './avatars.js';
+
+const SESSION = 'last-letter-session';
+const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const options = (values, selected, label = (value) => value) => values.map((value) =>
+  `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
+const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One life lost.',
+  repeat: 'Already guessed.', hint: 'Letter revealed. One life lost.', ended: 'Your round is over.',
+  unavailable: 'Hint unavailable.', invalid: 'Enter a guess.' };
+
+export function openOnline({ app, show, menu, mode, invite = '' }) {
+  const socket = io({ autoConnect: false });
+  let state;
+  let offset = 0;
+  let feedback = '';
+  let pending = false;
+  let lastScreen;
+  let closed = false;
+  let changedLives = new Set();
+
+  show('<section class="panel" id="online"></section>');
+  const root = app.querySelector('#online');
+
+  function clock() {
+    for (const node of root.querySelectorAll('[data-deadline]')) {
+      const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - Date.now() - offset) / 1000));
+      node.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+  }
+
+  function message(text) {
+    feedback = text;
+    const element = root.querySelector('#online-feedback');
+    if (element) element.textContent = text;
+  }
+
+  function send(action, payload = {}) {
+    if (!socket.connected) {
+      message('Connecting to the arcade. Try again in a moment.');
+      return;
+    }
+    if (pending) return;
+    pending = true;
+    socket.timeout(5000).emit('room:action', {
+      action, matchId: state?.match?.matchId, roundId: state?.match?.roundId,
+      turnVersion: state?.match?.turnVersion, ...payload,
+    }, (error, response) => {
+      pending = false;
+      if (closed) return;
+      if (error) return message('The server did not respond. Try again.');
+      if (response.token) sessionStorage.setItem(SESSION, response.token);
+      if (!response.ok) {
+        if (action === 'resume') {
+          sessionStorage.removeItem(SESSION);
+          state = null;
+          render();
+        }
+        return message(response.error);
+      }
+      if (action === 'leave') exit();
+      else if (response.feedback) message(messages[response.feedback] ?? '');
+      else message('');
+    });
+  }
+
+  function exit() {
+    closed = true;
+    sessionStorage.removeItem(SESSION);
+    if (invite) history.replaceState(null, '', location.pathname);
+    clearInterval(timer);
+    document.removeEventListener('keydown', onKey);
+    socket.disconnect();
+    menu();
+  }
+
+  const playerName = (id) => escapeHtml(state.players.find((player) => player.id === id)?.name ?? 'Player');
+
+  function cards(match) {
+    return `<ul class="player-cards">${state.players.map((player) => {
+      const progress = match?.progress?.find(({ id }) => id === player.id);
+      const labels = [
+        player.id === state.host && 'Host',
+        player.id === state.self && 'You',
+        !player.connected ? 'Disconnected' : !match ? (player.ready ? 'Ready' : 'Not ready') : '',
+        match?.turn === player.id && 'Turn',
+        progress && `${progress.outcome === 'playing' ? '' : `${progress.outcome} · `}♥ ${progress.lives}`,
+        progress?.revealed !== undefined && `${progress.revealed} found`,
+        progress && progress.points > 0 && `${progress.points} pts`,
+      ].filter(Boolean).join(' · ');
+      return `<li class="player-card ${match?.turn === player.id ? 'acting' : ''} ${changedLives.has(player.id) ? 'life-lost' : ''}">
+        ${avatar(player.avatar)}<div><strong>${escapeHtml(player.name)}</strong><small>${labels}</small></div>
+        ${!match && state.self === state.host && player.id !== state.self ?
+          `<button type="button" data-online="kick" data-player="${player.id}" aria-label="Remove ${escapeHtml(player.name)}">×</button>` : ''}
+      </li>`;
+    }).join('')}</ul>`;
+  }
+
+  function entry() {
+    return `<h1 class="screen-title" tabindex="-1">${mode === 'duel' ? 'ONLINE 1V1' : 'PARTY ARCADE'}</h1>
+      <form id="online-entry">
+        <div class="settings">
+          <label>Guest name<input name="name" data-preserve maxlength="20" required autocomplete="nickname"></label>
+          <label>Room code<input name="code" data-preserve maxlength="6" pattern="[A-Za-z]{6}" value="${escapeHtml(invite)}" placeholder="ABCDEF" autocomplete="off"></label>
+        </div>
+        <fieldset class="avatar-picker"><legend>Choose an avatar</legend>
+          ${AVATARS.map((name, index) => `<label><input type="radio" name="avatar" value="${name}" ${index === 0 ? 'checked' : ''}>${avatar(name)}<span>${name}</span></label>`).join('')}
+        </fieldset>
+        <div class="online-buttons"><button class="primary" value="create" formnovalidate>Create room</button>
+          <button class="primary" value="join">Join room</button></div>
+      </form>`;
+  }
+
+  function lobby(host) {
+    const settings = state.settings;
+    const ready = state.players.find(({ id }) => id === state.self).ready;
+    return `<h1 class="screen-title" tabindex="-1">ROOM ${state.code}</h1>
+      <button class="text-button" data-online="copy">Copy invitation link</button>
+      ${cards()}
+      <form id="online-settings">
+        <fieldset class="settings" ${host ? '' : 'disabled'}>
+          <legend>Match settings</legend>
+          <label>Game mode<select name="mode">${options(Object.keys(MODES), settings.mode, (key) => MODES[key])}</select></label>
+          <label>Category<select name="category">${options(CATEGORIES, settings.category)}</select></label>
+          <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
+          <label>Wrong-guess limit<select name="lives">${options(LIFE_OPTIONS, settings.lives)}</select></label>
+          <label>Round timer<select name="seconds">${options(TIMER_OPTIONS, settings.seconds, (s) => s ? `${s}s` : 'Off')}</select></label>
+          <label>Rounds<select name="rounds">${options(ROUND_COUNTS, settings.rounds)}</select></label>
+          <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
+            key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
+          <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
+        </fieldset>
+        ${host ? '<button class="online-button" type="submit">Save settings</button>' : ''}
+      </form>
+      <div class="online-buttons">
+        <button class="primary" data-online="ready">${ready ? 'Unready' : 'Ready'}</button>
+        ${host ? '<button class="primary" data-online="start">Start match</button>' : ''}
+      </div>`;
+  }
+
+  function gameplay(match) {
+    const heading = `<h1 class="screen-title" tabindex="-1">ROUND ${match.number} / ${state.settings.rounds}</h1>`;
+    if (match.phase === 'words') return `${heading}${cards()}
+      <p>Word selection ends in <strong data-deadline="${match.deadline}"></strong>.</p>
+      ${match.canSet ? `<form id="online-secret" class="online-form">
+        <label>Secret word<input name="value" type="password" data-preserve required maxlength="90" autocomplete="off"></label>
+        <button class="online-button">Lock in word</button>
+      </form>` : `<p>${match.submitted.includes(state.self) ? 'Secret word locked in.' : 'Waiting for the word setter.'}</p>`}`;
+    const board = match.tiles.map((tile) => tile === ' ' ? '|' :
+      `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? 'punctuation'}">${escapeHtml(tile)}</span>`)
+      .join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
+    const disabled = !match.canGuess;
+    const turn = match.turn === state.self ? 'Your turn' : match.turn ? `${playerName(match.turn)}’s turn` : '';
+    return `${heading}${cards(match)}
+      <div class="hud"><span>${MODES[state.settings.mode]}</span>
+        <span>${turn}${match.turnDeadline ? ` · <strong data-deadline="${match.turnDeadline}"></strong>` : ''}</span>
+        <span>${match.deadline ? `Round <strong data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
+      </div>
+      ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
+        !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
+      <div class="word" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
+      <div class="keyboard" aria-label="Letter keyboard">${keys.map((row) => `<div class="key-row">${[...row].map((letter) =>
+        `<button class="key" data-online="letter" data-letter="${letter}" ${disabled || match.letters[letter] ? 'disabled' : ''}
+          data-status="${match.letters[letter] ?? ''}">${letter}</button>`).join('')}</div>`).join('')}</div>
+      <div class="game-actions"><form id="online-guess">
+        <label class="visually-hidden" for="online-word">Full word guess</label>
+        <input id="online-word" data-preserve name="value" required maxlength="100" placeholder="Guess the word" autocomplete="off" ${disabled ? 'disabled' : ''}>
+        <button ${disabled ? 'disabled' : ''}>GUESS</button>
+      </form><button data-online="hint" ${disabled || !match.hint ? 'disabled' : ''}>HINT · −1 LIFE</button></div>`;
+  }
+
+  function results(match, host) {
+    const final = match.phase === 'final';
+    const winners = match.totals.filter(({ rank }) => rank === 1);
+    const ordinal = (value) => value === 1 ? '1st' : value === 2 ? '2nd' : value === 3 ? '3rd' : `${value}th`;
+    const leaderboard = (rows, label) => `<section><h2>${label}</h2><ol class="rank-list">${rows.map((row) =>
+      `<li><span>${ordinal(row.rank)} · ${playerName(row.id)}</span>
+        <strong>${row.points} pts</strong>${row.answer ? `<small>${escapeHtml(row.answer)} · ${row.outcome} · ♥ ${row.remainingLives}${row.elapsed === undefined ? '' :
+        ` · ${row.elapsed.toFixed(1)}s · ${row.accuracy === null ? '—' : `${row.accuracy}%`}`}</small>` : ''}</li>`).join('')}</ol></section>`;
+    return `<h1 class="screen-title" tabindex="-1">${final ? 'MATCH COMPLETE' : 'ROUND COMPLETE'}</h1>
+      ${final ? `<p class="podium-title">${winners.length > 1 ? 'Tied winners' : winners[0].id === state.self ? 'Victory!' : 'Winner'} ·
+        ${winners.map(({ id }) => playerName(id)).join(', ')}</p>
+        <div class="podium">${match.totals.filter(({ rank }) => rank <= 3).map(({ rank, id }) =>
+          `<div><strong>${ordinal(rank)}</strong>${avatar(state.players.find((player) => player.id === id)?.avatar)}<span>${playerName(id)}</span></div>`).join('')}</div>` : ''}
+      ${leaderboard(match.report, 'Round leaderboard')}${leaderboard(match.totals, 'Match leaderboard')}
+      ${host ? `<div class="online-buttons">${final ? '<button class="primary" data-online="rematch">Rematch</button><button class="primary" data-online="lobby">Return to lobby</button>'
+        : '<button class="primary" data-online="next">Next round</button>'}</div>` : '<p>Waiting for the host.</p>'}`;
+  }
+
+  function render() {
+    const match = state?.match;
+    const screen = match ? `${match.matchId}:${match.number}:${match.phase}` : state?.code ?? 'entry';
+    const same = screen === lastScreen;
+    const oldActive = document.activeElement;
+    const active = root.contains(oldActive) ? oldActive : null;
+    const focusKey = active?.name || active?.dataset.online;
+    const formValues = same ? new Map([...root.querySelectorAll('[data-preserve], #online-settings select')].map((field) => [field.name, field.value])) : new Map();
+    const host = state?.host === state?.self;
+    root.innerHTML = `<button class="text-button" data-online="leave">← ${state ? 'Leave room' : 'Main menu'}</button>
+      ${!state ? entry() : !match ? lobby(host) : ['play', 'words'].includes(match.phase) ? gameplay(match) : results(match, host)}
+      <p class="feedback" id="online-feedback" role="status"></p>`;
+    for (const field of root.querySelectorAll('[data-preserve], #online-settings select')) {
+      if (formValues.has(field.name)) field.value = formValues.get(field.name);
+    }
+    if (!same) root.querySelector('h1').focus();
+    else if (focusKey) {
+      const target = [...root.querySelectorAll('button, input, select')].find((field) =>
+        (field.name || field.dataset.online) === focusKey && field.dataset.letter === active.dataset.letter &&
+        field.dataset.player === active.dataset.player && !field.disabled);
+      target?.focus({ preventScroll: true });
+      if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
+    }
+    lastScreen = screen;
+    message(feedback);
+    clock();
+  }
+
+  root.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-online]');
+    if (!button) return;
+    const action = button.dataset.online;
+    if (action === 'leave') {
+      if (state && socket.connected) send('leave');
+      else exit();
+    } else if (action === 'copy') {
+      const url = new URL(location.pathname, location.origin);
+      url.searchParams.set('room', state.code);
+      try {
+        await navigator.clipboard.writeText(url.href);
+        message('Invitation copied.');
+      } catch {
+        message(url.href);
+      }
+    } else if (action === 'ready') {
+      send(action, { ready: !state.players.find(({ id }) => id === state.self).ready });
+    } else if (action === 'kick') send(action, { target: button.dataset.player });
+    else if (action === 'letter' || action === 'hint') send('guess', { kind: action, value: button.dataset.letter });
+    else send(action);
+  });
+
+  root.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const data = new FormData(form);
+    if (form.id === 'online-entry') {
+      const action = event.submitter?.value ?? 'join';
+      send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'),
+        mode: mode === 'duel' ? 'duel' : 'independent' });
+    } else if (form.id === 'online-settings') {
+      const settings = Object.fromEntries(data);
+      for (const key of ['lives', 'seconds', 'rounds']) settings[key] = Number(settings[key]);
+      settings.hints = settings.hints === 'on';
+      send('settings', { settings });
+    } else if (form.id === 'online-secret') {
+      send('word', { value: data.get('value') });
+    } else if (form.id === 'online-guess') {
+      send('guess', { kind: 'word', value: data.get('value') });
+      form.reset();
+    }
+  });
+
+  function onKey(event) {
+    if (!state?.match?.canGuess || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+        event.target.closest('input, textarea, select, [contenteditable]') || !/^[a-z]$/i.test(event.key)) return;
+    send('guess', { kind: 'letter', value: event.key });
+  }
+
+  socket.on('connect', () => {
+    const token = sessionStorage.getItem(SESSION);
+    if (token) send('resume', { token });
+    else message('');
+  });
+  socket.on('disconnect', () => {
+    pending = false;
+    message('Connection lost. Reconnecting…');
+  });
+  socket.on('connect_error', () => message('Connecting to the arcade…'));
+  socket.on('room:state', (next) => {
+    if (next.host !== state?.host || JSON.stringify(next.settings) !== JSON.stringify(state?.settings)) lastScreen = null;
+    if (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId) feedback = '';
+    const previousLives = new Map(state?.match?.progress?.map(({ id, lives }) => [id, lives]));
+    changedLives = new Set(next.match?.progress?.filter(({ id, lives }) => lives < previousLives.get(id)).map(({ id }) => id));
+    state = next;
+    offset = state.serverTime - Date.now();
+    render();
+  });
+  socket.on('room:closed', (reason) => {
+    state = null;
+    sessionStorage.removeItem(SESSION);
+    render();
+    message(reason);
+  });
+
+  const timer = setInterval(clock, 250);
+  document.addEventListener('keydown', onKey);
+  render();
+  socket.connect();
+}

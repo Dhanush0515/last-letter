@@ -1,3 +1,4 @@
+import { openOnline } from './online.js';
 import './style.css';
 import { ALPHABET, createRound } from './round.js';
 import { CATEGORIES, DIFFICULTIES, pickWord } from './words.js';
@@ -38,8 +39,8 @@ function menu() {
         <span class="mode-arrow" aria-hidden="true">→</span>
       </button>
       <div class="locked-modes">
-        <div class="mode locked"><span class="mode-icon" aria-hidden="true">×</span><strong>1V1</strong><small>COMING SOON</small></div>
-        <div class="mode locked"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>COMING SOON</small></div>
+        <button class="mode online-mode" data-action="duel"><span class="mode-icon" aria-hidden="true">×</span><strong>1V1</strong><small>ONLINE</small></button>
+        <button class="mode online-mode" data-action="party"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>2–6 PLAYERS</small></button>
       </div>
     </section>`);
   drawArcade(app.querySelector('canvas'));
@@ -179,6 +180,7 @@ app.addEventListener('click', (event) => {
   const { action, letter } = button.dataset;
   if (letter) guess('letter', letter);
   if (action === 'configure') configure();
+  if (action === 'duel' || action === 'party') openOnline({ app, show, menu, mode: action });
   if (action === 'menu') menu();
   if (action === 'replay') start();
   if (action === 'hint') guess('hint');
@@ -208,4 +210,9 @@ document.addEventListener('keydown', (event) => {
   if (ALPHABET.includes(letter)) guess('letter', letter);
 });
 
-menu();
+const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+if (/^[A-Z]{6}$/.test(invite) || sessionStorage.getItem('last-letter-session')) {
+  openOnline({ app, show, menu, mode: 'party', invite: /^[A-Z]{6}$/.test(invite) ? invite : '' });
+} else {
+  menu();
+}
