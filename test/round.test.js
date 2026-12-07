@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRound } from '../src/round.js';
+import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickWord } from '../src/words.js';
+
+test('a letter reveals every occurrence; punctuation and spaces are visible initially', () => {
+  const round = createRound({ answer: 'Bee-Bee 2!', lives: 6, seconds: 0 });
+  assert.deepEqual(round.snapshot().tiles, [null, null, null, '-', null, null, null, ' ', '2', '!']);
+  assert.equal(round.apply('letter', 'e'), 'correct');
+  assert.equal(round.apply('letter', 'E'), 'repeat');
+  assert.deepEqual(round.snapshot().tiles, [null, 'E', 'E', '-', null, 'E', 'E', ' ', '2', '!']);
+  assert.equal(round.apply('letter', 'b'), 'correct');
+  assert.equal(round.snapshot().outcome, 'won');
+  assert.equal(round.snapshot().accuracy, 100);
+});
+
+test('unique misses cost one life and only accepted guesses count toward accuracy', () => {
+  const round = createRound({ answer: 'Cote d’Ivoire', lives: 4, seconds: 0 });
+  assert.equal(round.apply('word', 'Canada'), 'incorrect');
+  assert.equal(round.apply('word', ' canada! '), 'repeat');
+  assert.equal(round.apply('letter', 'Z'), 'incorrect');
+  assert.equal(round.apply('letter', 'z'), 'repeat');
+  assert.equal(round.apply('word', '?!'), 'invalid');
+  assert.equal(round.snapshot().remainingLives, 2);
+  assert.equal(round.apply('word', 'cote divoire'), 'correct');
+  assert.equal(round.snapshot().accuracy, 33);
+  assert.equal(round.snapshot().outcome, 'won');
+});
+
+test('a random hint costs one life, reveals every match and leaves accuracy alone', () => {
+  const round = createRound({ answer: 'Poppy', lives: 4, seconds: 0 }, { random: () => 0.5 });
+  assert.equal(round.apply('hint'), 'hint');
+  assert.deepEqual(round.snapshot().tiles, [null, 'O', null, null, null]);
+  assert.equal(round.snapshot().remainingLives, 3);
+  assert.equal(round.snapshot().accuracy, null);
+  assert.equal(round.apply('hint'), 'unavailable');
+  assert.equal(round.apply('letter', 'o'), 'repeat');
+});
+
+test('hints cannot consume the last life and defeat reveals the answer', () => {
+  const round = createRound({ answer: 'Apple', lives: 4, seconds: 0 });
+  for (const letter of 'BCD') round.apply('letter', letter);
+  assert.equal(round.snapshot().hintAvailable, false);
+  assert.equal(round.apply('hint'), 'unavailable');
+  assert.equal(round.snapshot().answer, null);
+  round.apply('letter', 'F');
+  assert.equal(round.snapshot().outcome, 'lost');
+  assert.equal(round.snapshot().answer, 'Apple');
+  assert.equal(round.snapshot().remainingLives, 0);
+  assert.equal(round.apply('word', 'Apple'), 'ended');
+});
+
+test('guesses at or after the deadline lose and elapsed time stays fixed', () => {
+  let time = 1000;
+  const round = createRound({ answer: 'Apple', lives: 10, seconds: 30 }, { now: () => time });
+  time = 30999;
+  assert.equal(round.snapshot().secondsLeft, 1);
+  time = 32000;
+  assert.equal(round.apply('word', 'Apple'), 'ended');
+  time = 90000;
+  assert.equal(round.snapshot().outcome, 'timeout');
+  assert.equal(round.snapshot().elapsed, 30);
+  assert.equal(round.snapshot().secondsLeft, 0);
+  assert.equal(round.snapshot().remainingLives, 10);
+});
+
+test('untimed rounds report elapsed time and freeze it when won', () => {
+  let time = 0;
+  const round = createRound({ answer: 'X', lives: 6, seconds: 0 }, { now: () => time });
+  time = 1250;
+  round.apply('letter', 'x');
+  time = 1500;
+  assert.equal(round.snapshot().elapsed, 1.25);
+  assert.equal(round.snapshot().secondsLeft, null);
+});
+
+test('all 20 packs have 20 unique playable entries and replay skips the last word', () => {
+  assert.equal(CATEGORIES.length, 5);
+  assert.equal(DIFFICULTIES.length, 4);
+  for (const category of CATEGORIES) {
+    const allWords = WORD_PACKS[category].flat();
+    assert.equal(new Set(allWords.map((word) => word.toUpperCase())).size, 80);
+    for (const [index, difficulty] of DIFFICULTIES.entries()) {
+      const pack = WORD_PACKS[category][index];
+      assert.equal(pack.length, 20);
+      for (const word of pack) assert.match(word, /[A-Za-z]/);
+      assert.equal(pickWord(category, difficulty, undefined, () => 0), pack[0]);
+      assert.equal(pickWord(category, difficulty, pack[0], () => 0), pack[1]);
+    }
+  }
+});
