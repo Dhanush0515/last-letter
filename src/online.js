@@ -30,6 +30,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   function clock() {
     for (const node of root.querySelectorAll('[data-deadline]')) {
       const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - Date.now() - offset) / 1000));
+      node.classList.toggle('danger', seconds <= 10);
       node.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     }
   }
@@ -66,6 +67,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       if (action === 'leave') exit();
       else if (response.feedback) {
         message(messages[response.feedback] ?? '');
+        const status = root.querySelector('#online-feedback');
+        if (status) status.dataset.feedback = response.feedback;
         requestAnimationFrame(() => react(root.querySelector('.online-stage canvas'), response.feedback));
       }
       else message('');
@@ -97,7 +100,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         progress && progress.points > 0 && `${progress.points} pts`,
         !match && player.character && CHARACTERS[player.character]?.name,
       ].filter(Boolean).join(' · ');
-      return `<li class="player-card ${match?.turn === player.id ? 'acting' : ''} ${changedLives.has(player.id) ? 'life-lost' : ''}">
+      return `<li class="player-card ${progress?.lives === 1 ? 'last-life' : ''} ${match?.turn === player.id ? 'acting' : ''} ${changedLives.has(player.id) ? 'life-lost' : ''}">
         ${avatar(player.avatar)}<div><strong>${escapeHtml(player.name)}</strong><small>${labels}</small></div>
         ${!match && state.self === state.host && player.id !== state.self ?
           `<button type="button" data-online="kick" data-player="${player.id}" aria-label="Remove ${escapeHtml(player.name)}">×</button>` : ''}
@@ -236,6 +239,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const finished = match.report?.find(({ id }) => id === state.self);
       const won = match.phase === 'final' ? match.totals[0].points === match.totals.find(({ id }) => id === state.self)?.points : finished?.rank === 1;
       const lost = state.settings.lives - (progress?.lives ?? finished?.remainingLives ?? state.settings.lives);
+      stage.parentElement.classList.toggle('last-life-stage', progress?.lives === 1);
       drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
       if (!same && match.report) react(stage, won ? 'victory' : 'defeat');
     }

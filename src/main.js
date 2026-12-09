@@ -1,3 +1,6 @@
+import { version } from '../package.json';
+import { applyDisplay } from './preferences.js';
+import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
 import { answerKey } from './word-format.js';
@@ -10,6 +13,8 @@ import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
 import { drawArcade, react } from './art.js';
 
 const app = document.querySelector('#app');
+document.querySelector('.version').textContent = `V${version}`;
+applyDisplay();
 const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0 };
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
@@ -47,8 +52,11 @@ function menu() {
         <button class="mode online-mode" data-action="duel"><span class="mode-icon" aria-hidden="true">×</span><strong>1V1</strong><small>ONLINE</small></button>
         <button class="mode online-mode" data-action="party"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>2–6 PLAYERS</small></button>
       </div>
-      <button class="text-button" data-action="packs">Word packs</button>
-      <button class="text-button" data-action="characters">Characters</button>
+      <nav class="arcade-links" aria-label="Arcade options">
+        <button class="text-button" data-action="packs">Word packs</button>
+        <button class="text-button" data-action="characters">Characters</button>
+        <button class="text-button" data-action="settings">Settings</button>
+      </nav>
     </section>`);
   drawArcade(app.querySelector('canvas'), 6, 6, getCharacter());
 }
@@ -146,6 +154,8 @@ function renderRound(feedback) {
   const lost = settings.lives - state.remainingLives;
   drawArcade(board.canvas, lost, settings.lives, getCharacter());
   react(board.canvas, feedback);
+  board.lives.classList.toggle('last-life', state.remainingLives === 1);
+  board.canvas.parentElement.classList.toggle('last-life-stage', state.remainingLives === 1);
   board.lives.textContent = `♥ ${state.remainingLives} / ${settings.lives}`;
   board.word.setAttribute('aria-label', state.tiles.map((tile) => tile ?? 'blank').join(' '));
   board.word.innerHTML = state.tiles.map((tile) => {
@@ -153,7 +163,10 @@ function renderRound(feedback) {
     const status = tile === null ? 'hidden' : state.letters[tile] ?? 'punctuation';
     return `<span class="tile ${status}">${tile === '&' ? '&amp;' : tile ?? ''}</span>`;
   }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
-  if (feedback) board.feedback.textContent = feedbackText[feedback];
+  if (feedback) {
+    board.feedback.textContent = feedbackText[feedback];
+    board.feedback.dataset.feedback = feedback;
+  }
   board.hint.disabled = !state.hintAvailable;
   for (const key of board.keys) {
     const status = state.letters[key.dataset.letter];
@@ -194,6 +207,7 @@ app.addEventListener('click', (event) => {
   if (!button) return;
   const { action, letter } = button.dataset;
   if (letter) guess('letter', letter);
+  if (action === 'settings') openSettings({ app, show, menu });
   if (action === 'characters') openCharacters({ app, show, menu });
   if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
