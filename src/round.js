@@ -1,13 +1,14 @@
+import { answerKey, formatWord } from './word-format.js';
+
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
-const normalize = (value) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random } = {}) {
   const startedAt = now();
   const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
-  const solution = answer.toUpperCase();
+  const solution = formatWord(answer).toUpperCase();
   let remainingLives = lives;
   let attempts = 0;
   let correct = 0;
@@ -43,12 +44,12 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
       else remainingLives--;
       feedback = hit ? 'correct' : 'incorrect';
     } else if (action === 'word') {
-      const word = normalize(value);
+      const word = answerKey(value);
       if (!word) return 'invalid';
       if (words.has(word)) return 'repeat';
       words.add(word);
       attempts++;
-      if (word === normalize(solution)) {
+      if (word === answerKey(solution)) {
         correct++;
         for (const letter of missingLetters()) letters.set(letter, 'correct');
       } else {

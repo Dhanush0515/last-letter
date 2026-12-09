@@ -1,0 +1,80 @@
+export const topics = {
+  'General English': [
+    'Window|Pencil|Paper|Bottle|Spoon|Basket|Mirror|Pocket|Button|Cookie|Hammer|Candle',
+    'Thimble|Cauldron|Turnstile|Sundial|Hammock|Gondola|Kestrel|Turbine|Spindle|Canopy',
+    'Ephemeral|Corollary|Ambidextrous|Anemometer|Oscillation|Cartography|Obsidian|Harpsichord|Chiaroscuro|Ziggurat',
+    'Apothegm|Borborygmus|Crepuscular|Defenestration|Eleemosynary|Floccillation|Hypnagogic|Iteroparous|Jentacular|Lachrymose',
+  ],
+  Gaming: [
+    'Among Us|Fall Guys|Splatoon|Wii Sports|Candy Crush Saga|Geometry Dash|Angry Birds|Plants vs. Zombies|Jetpack Joyride|Crossy Road',
+    'Resident Evil|Dragon Quest|Fire Emblem|Luigi’s Mansion|Fable|Forza Horizon|Persona 5|Destiny|Rayman Legends|Gears of War',
+    'The Stanley Parable|What Remains of Edith Finch|Axiom Verge|Transistor|Hyper Light Drifter|Subnautica|The Case of the Golden Idol|Shovel Knight|Signalis|Cocoon',
+    'El Shaddai|Folklore|Otogi|Maken X|Opoona|Ribbit King|Chulip|Moon Remix RPG Adventure|Lunacid|Void Stranger',
+  ],
+  'Anime and Manga': [
+    'Fullmetal Alchemist|Crayon Shin-chan|Astro Boy|Doraemon|Dragon Ball Z|Tokyo Ghoul|Ponyo|Kiki’s Delivery Service|Princess Mononoke|Black Butler',
+    'Initial D|Great Teacher Onizuka|Skip and Loafer|Blue Period|Witch Hat Atelier|Golden Kamuy|Dorohedoro|Hikaru no Go|Pluto|Gurren Lagann',
+    'Girls’ Last Tour|Sound Euphonium|Rakugo Tennyo Oyui|Run with the Wind|Space Brothers|Honey and Clover|Princess Jellyfish|Slam Dunk|Lupin the Third|Silver Spoon',
+    'The Rose of Versailles|Oniisama e|Please Save My Earth|Yokohama Kaidashi Kikou|Pani Poni Dash|Giant Robo the Animation|Neo Tokyo|Windy Tales|Windaria|A Tree of Palme',
+  ],
+  Movies: [
+    'Twister|Grease|Megamind|Mulan|Inside Out|Top Gun|Men in Black|The Avengers|WALL-E|Kung Fu Panda',
+    'The Martian|School of Rock|The Iron Giant|The Mummy|Fantastic Mr. Fox|Coraline|The LEGO Movie|Edge of Tomorrow|District 9|The Social Network',
+    'The Station Agent|The Last Black Man in San Francisco|The Farewell|The Handmaiden|My Dinner with Andre|The Double Life of Véronique|Perfect Days|The Rider|A Separation|The Lives of Others',
+    'The Turin Horse|The Ascent|Werckmeister Harmonies|Marketa Lazarova|An Elephant Sitting Still|The Fifth Seal|The Round-Up|A Brighter Summer Day|The Third Part of the Night|Throw Away Your Books Rally in the Streets',
+  ],
+  Geography: [
+    'Australia|Austria|Belgium|Germany|Ireland|Norway|Sweden|Vietnam|Thailand|Nepal|Cuba|Jamaica|Madrid|Berlin|Athens|Dubai|Seoul|Oslo|Lima|Hanoi',
+    'Andorra|Albania|Uruguay|Ecuador|Botswana|Namibia|Slovenia|Montenegro|Tanzania|Guatemala|Valencia|Florence|Marseille|Osaka|Cartagena|Shanghai|Ljubljana|Mombasa|Valparaiso|Sapporo',
+    'Bishkek|Tashkent|Dushanbe|Ashgabat|Samarkand|Karakoram|Patagonia|Carpathian Mountains|Zagros Mountains|Tibesti Mountains|Altiplano|Kalahari Desert|Seychelles|Kiribati|Tuvalu|Palau|Vanuatu|Majuro|Paramaribo|Willemstad',
+    'Kerguelen Islands|Novaya Zemlya|Severnaya Zemlya|Snaefellsnes|Ittoqqortoormiit|Qaanaaq|Abisko|Shiretoko Peninsula|Taklamakan Desert|Sikhote-Alin|Kyzylkum Desert|Lake Issyk-Kul|Dallol|Ras Dashen|Lake Assal|Afar Triple Junction|Tsingy de Bemaraha|Rwenzori Mountains|Lencois Maranhenses|Quebrada de Humahuaca',
+  ],
+  'TV Series': [
+    'Friends|The Simpsons|Lost|Frasier|Seinfeld|Scrubs|Glee|Cheers|The Office|Sesame Street|Futurama|Bluey|Doctor Who|The Crown|Ted Lasso|The Boys|Suits|Happy Days|Full House|Family Guy',
+    'Breaking Bad|Better Call Saul|Stranger Things|Parks and Recreation|The Good Place|Brooklyn Nine-Nine|Gilmore Girls|Modern Family|Black Mirror|Schitt’s Creek|The Mandalorian|The Walking Dead|House of Cards|The West Wing|Buffy the Vampire Slayer|Arrested Development|Adventure Time|Gravity Falls|New Girl|ER',
+    'Halt and Catch Fire|Reservation Dogs|Pushing Daisies|Northern Exposure|Orphan Black|Dead Like Me|What We Do in the Shadows|Detectorists|Freaks and Geeks|The Americans|Person of Interest|The Leftovers|Friday Night Lights|Only Murders in the Building|Treme|Childrens Hospital|Spaced|Derry Girls|Six Feet Under|Veronica Mars',
+    'I May Destroy You|The Increasingly Poor Decisions of Todd Margaret|Foyle’s War|Tales of the Unexpected|Blackadder Goes Forth|The Life and Times of Grizzly Adams|The Strange World of Gurney Slade|Garth Marenghi’s Darkplace|The Adventures of Pete and Pete|The Singing Detective|The Prisoner|State of Play|Dekalog|Heimat|Berlin Alexanderplatz|Utopia|Engrenages|Les Revenants|A Very Peculiar Practice|Kröd Mändoon and the Flaming Sword of Fire',
+  ],
+  Animals: [
+    'Dog|Cat|Horse|Owl|Duck|Bear|Tiger|Lion|Mouse|Whale|Shark|Fox|Wolf|Goat|Sheep|Frog|Crab|Ant|Bee|Deer',
+    'Meerkat|Raccoon|Cheetah|Platypus|Armadillo|Porcupine|Ostrich|Emu|Kangaroo|Wallaby|Albatross|Blue Jay|Hummingbird|Puffin|Manatee|Narwhal|Walrus|Lobster|Iguana|Chameleon',
+    'Axolotl|Pangolin|Capybara|Caracal|Kinkajou|Coatimundi|Tapir|Dugong|Binturong|Horseshoe Crab|Tasmanian Devil|Shoebill|Secretary Bird|Tuatara|Gharial|Quokka|Wombat|Aye-Aye|Okapi|Ocelot',
+    'Saiga Antelope|Sunda Colugo|Pygmy Marmoset|Numbat|Dik-Dik|Markhor|Hirola|Gerenuk|Patagonian Mara|Kakapo|Kea|Hoatzin|Kagu|Oilbird|Wryneck|Aardwolf|Fossa|Kouprey|Pyrenean Desman|Amazonian Royal Flycatcher',
+  ],
+  'Food and Drinks': [
+    'Milk|Tea|Coffee|Cola|Pasta|Rice|Cheese|Butter|Yogurt|Mango|Peach|Pear|Carrot|Potato|Tomato|Cookie Dough|Ice Cream|Pancake|Popcorn|Honey',
+    'Pretzel|Bagel|Frittata|Croissant|Lasagna|Tiramisu|Falafel|Hummus|Quiche|Couscous|Risotto|Gazpacho|Sponge Cake|Key Lime Pie|Chai Latte|Matcha|Ginger Ale|Lemonade|Burrito|Enchilada',
+    'Shakshuka|Spanakopita|Rugelach|Paczki|Kouign-Amann|Clafoutis|Cassoulet|Boeuf Bourguignon|Bibimbap|Tteokbokki|Okonomiyaki|Laksa|Gado-Gado|Nasi Lemak|Pavlova|Chimichurri|Feijoada|Pupusa|Mole Poblano|Banh Mi',
+    'Khachapuri|Khash|Knafeh|Mansaf|Makdous|Pkhali|Eetch|Sfenj|Thieboudienne|Wat|Injera|Doro Wat|Fesenjan|Ghapama|Poffertjes|Stroopwafel|Bublik|Kisel|Sannakji|Smorgastarta',
+  ],
+  'Science and Technology': [
+    'Atom|Cell|Metal|Air|Water|Molecule|Energy|Gravity|Magnet|Galaxy|Comet|Planet|Orbit|Laser|Battery|Cable|Screen|Tablet|Sensor|Keyboard',
+    'Voltage|Circuit|Electricity|Telescope|Microscope|Satellite|Processor|Resistor|Capacitor|Wavelength|Spectrum|Neutron|Electron|Proton|Isotope|Enzyme|Catalyst|Polymer|Genome|Vaccine',
+    'Photosynthesis|Mitochondrion|Electrolysis|Chromatography|Interferometer|Spectrometer|Superconductor|Semiconductor|Entanglement|Synchrotron|Tachyon|Hematopoiesis|Quasiparticle|Baryon|Lepton|Angiogenesis|Thermocouple|Actinide|Cryogenics|Diffraction Grating',
+    'Piezoresistivity|Magnetohydrodynamics|Nucleosynthesis|Deoxyribonuclease|Oligonucleotide|Scintillometer|Transposase|Optogenetics|Birefringence|Electrophoresis|Chemiluminescence|Coulometry|Femtochemistry|Sonoluminescence|Paleomagnetism|Neuroplasticity|Xenobiology|Zettabyte|Metastability|Hydrodesulfurization',
+  ],
+  Sports: [
+    'Soccer|Tennis|Golf|Rugby|Cricket|Boxing|Baseball|Hockey|Swimming|Skiing|Skating|Sailing|Runner|Goal|Court|Net|Serve|Coach|Penalty|Jersey',
+    'Archery|Fencing|Rowing|Bouldering|Volleyball|Badminton|Handball|Decathlon|Marathon|Hurdles|Slalom|Relay Race|Slam Dunk Contest|Fastball|Touchdown|Hat Trick|Free Throw|Offside|Backhand|Wicket',
+    'Velodrome|Steeplechase|Dressage|Skeleton Racing|Short Track|Biathlon|Nordic Combined|Skijoring|Windsurfing|Wakesurfing|Overhead Kick|Catenaccio|Nutmeg|Yorker|Googly|Alley-Oop|Sacrifice Fly|Pentathlon|Greco-Roman Wrestling|Sculling',
+    'Sepak Takraw|Kabaddi|Pencak Silat|Korfball|Bandy|Bossaball|Buzkashi|Pato|Shinty|Cammag|Eton Wall Game|Teqball|Hornussen|Pesapallo|Unicycle Hockey|Cheese Rolling|Boccia|Gateball|Fin Swimming|Underwater Rugby',
+  ],
+  Mythology: [
+    'Zeus|Hera|Athena|Ares|Apollo|Thor|Loki|Odin|Freya|Anubis|Horus|Isis|Ra|Osiris|Medusa|Pegasus|Minotaur|Cyclops|Sphinx|Phoenix',
+    'Persephone|Poseidon|Hades|Orpheus|Eurydice|Aphrodite|Artemis|Hermes|Hephaestus|Dionysus|Cerberus|Hydra|Chimera|Icarus|Daedalus|Fenrir|Valkyrie|Ragnarok|Bastet|Sekhmet',
+    'Quetzalcoatl|Tezcatlipoca|Huitzilopochtli|Tlaloc|Kukulkan|Xolotl|Gilgamesh|Enkidu|Tiamat|Marduk|Inanna|Ereshkigal|Nergal|Nuwa|Fuxi|Amaterasu|Susanoo|Tsukuyomi|Izanami|Izanagi',
+    'Camazotz|Cipactli|Itzpapalotl|Coyolxauhqui|Chalchiuhtlicue|Ah Puch|Xbalanque|Hunahpu|Sleipnir|Ratatoskr|Jormungandr|Draupnir|Gullinbursti|Hraesvelgr|Dullahan|Aos Si|Leshy|Domovoi|Cailleach|Manannan mac Lir',
+  ],
+  History: [
+    'Stone Age|Bronze Age|Iron Age|Silk Road|Pyramids of Giza|Great Wall of China|Roman Empire|Ancient Egypt|Middle Ages|Viking Age|Renaissance|Joan of Arc|Julius Caesar|Cleopatra|Napoleon Bonaparte|George Washington|Abraham Lincoln|Nelson Mandela|Mahatma Gandhi|Amelia Earhart',
+    'Magna Carta|Black Death|Boston Tea Party|French Revolution|Industrial Revolution|Berlin Wall|Cold War|Ottoman Empire|Byzantine Empire|Mughal Empire|Gupta Empire|Song Dynasty|Maurya Empire|Han Dynasty|Hundred Years’ War|The Great Fire of London|Moon Landing|Battle of Waterloo|Cuban Missile Crisis|Boxer Rebellion',
+    'Siege of Carthage|Treaty of Westphalia|Battle of Lepanto|Council of Trent|Taiping Rebellion|Congress of Vienna|Ashanti Empire|Kingdom of Aksum|Mali Empire|Songhai Empire|Bactria|Seleucid Empire|Ptolemaic Kingdom|Pax Romana|Hanseatic League|War of the Roses|Dreyfus Affair|Meiji Restoration|Bayeux Tapestry|Tulip Mania',
+    'Sassanian Empire|Chavín Culture|Nok Culture|Kingdom of Kongo|Kanem-Bornu Empire|Sokoto Caliphate|Vijayanagara Empire|Achaemenid Empire|Ugarit|Hattusa|Uruk|Neolithic Revolution|Younger Dryas|Amarna Period|Treaty of Tordesillas|Battle of Manzikert|Aro Confederacy|Haitian Revolution|Satsuma Rebellion|Zanj Rebellion',
+  ],
+  'Famous Characters': [
+    'Peter Pan|Captain Hook|Cinderella|Snow White|Pinocchio|Winnie the Pooh|Harry Potter|Darth Vader|Sherlock Holmes|Snoopy|Mr. Bean|Charlie Brown|Mickey Mouse|Donald Duck|Bugs Bunny|Popeye|Homer Simpson|Optimus Prime|SpongeBob SquarePants|Elsa',
+    'Katniss Everdeen|Bilbo Baggins|Frodo Baggins|Gandalf|Samwise Gamgee|Aragorn|James Bond|Indiana Jones|Ellen Ripley|Luke Skywalker|Princess Leia|Han Solo|Boba Fett|Walter White|Saul Goodman|Wednesday Addams|Atticus Finch|Mary Poppins|Paddington Bear|Scrooge McDuck',
+    'Hercule Poirot|Miss Marple|Phileas Fogg|Captain Nemo|Robinson Crusoe|Huckleberry Finn|Jay Gatsby|Elizabeth Bennet|Count Dracula|Victor Frankenstein|Dorian Gray|Jean Valjean|Edmond Dantes|Don Quixote|Sancho Panza|Gregor Samsa|Willy Wonka|Long John Silver|Lyra Belacqua|Steerpike',
+    'Redrick Schuhart|Ignatius J. Reilly|Humbert Humbert|Tyrion Lannister|Daenerys Targaryen|Kreia|Nynaeve al’Meara|Mat Cauthon|Moiraine Damodred|Ged|Tenar|Kvothe|Uncle Iroh|Ozymandias|Rorschach|Corto Maltese|Cyrano de Bergerac|Scheherazade|C. Auguste Dupin|Leopold Bloom',
+  ],
+};

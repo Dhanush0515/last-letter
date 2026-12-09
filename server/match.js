@@ -1,3 +1,4 @@
+import { answerKey, formatWord } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
 import { pickWord } from '../src/words.js';
 
@@ -5,7 +6,6 @@ export const GRACE = 90_000;
 const TURN_TIME = 15_000;
 const WORD_TIME = 60_000;
 const alphabet = /^[A-Z]$/;
-const normalize = (word) => word.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function requireAction(condition, message) {
   if (!condition) throw new Error(message);
@@ -58,8 +58,9 @@ export class Match {
 
   setWord(id, word) {
     requireAction(this.canSet(id) && !this.words.has(id), 'You cannot submit a word now.');
-    requireAction(typeof word === 'string' && word.length <= 90 && /^[a-zA-Z '\-.,!?]+$/.test(word)
-      && normalize(word).length >= 3 && word.trim().split(/\s+/).every((part) => part.length <= 32),
+    word = typeof word === 'string' && word.length <= 90 ? formatWord(word) : '';
+    requireAction(/^[a-zA-Z '\-.,!?]+$/.test(word)
+      && answerKey(word).length >= 3 && word.trim().split(/\s+/).every((part) => part.length <= 32),
     'Use 3–90 letters and basic punctuation, with up to 32 characters per word.');
     this.words.set(id, word.trim().replace(/\s+/g, ' '));
     if (this.words.size === (this.setter === null ? this.players.length : 1)) this.begin();
@@ -107,7 +108,7 @@ export class Match {
     requireAction(entry && !entry.forfeited, 'You are spectating this round.');
     requireAction(['letter', 'word', 'hint'].includes(kind), 'Invalid guess.');
     if (kind !== 'hint') {
-      requireAction(typeof value === 'string' && value.length <= 100 && normalize(value), 'Enter a guess.');
+      requireAction(typeof value === 'string' && value.length <= 100 && answerKey(value), 'Enter a guess.');
       value = value.toUpperCase().trim();
       if (kind === 'letter') requireAction(alphabet.test(value), 'Enter one letter.');
     } else requireAction(this.settings.hints, 'Hints are disabled.');
@@ -129,9 +130,9 @@ export class Match {
       this.revealed.set(hidden[Math.floor(Math.random() * hidden.length)], 'hint');
       feedback = 'hint';
     } else {
-      const key = `${kind}:${normalize(value)}`;
+      const key = `${kind}:${answerKey(value)}`;
       if (entry.misses.has(key) || (kind === 'letter' && this.revealed.has(value))) return 'repeat';
-      const correct = kind === 'word' ? normalize(value) === normalize(this.answer) : hidden.includes(value);
+      const correct = kind === 'word' ? answerKey(value) === answerKey(this.answer) : hidden.includes(value);
       if (correct) {
         const letters = kind === 'word' ? hidden : [value];
         for (const letter of letters) this.revealed.set(letter, 'correct');

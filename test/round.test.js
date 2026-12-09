@@ -1,7 +1,8 @@
+import { answerKey } from '../src/word-format.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRound } from '../src/round.js';
-import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickWord } from '../src/words.js';
+import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS, pickWord } from '../src/words.js';
 
 test('a letter reveals every occurrence; punctuation and spaces are visible initially', () => {
   const round = createRound({ answer: 'Bee-Bee 2!', lives: 6, seconds: 0 });
@@ -74,18 +75,32 @@ test('untimed rounds report elapsed time and freeze it when won', () => {
   assert.equal(round.snapshot().secondsLeft, null);
 });
 
-test('all 20 packs have 20 unique playable entries and replay skips the last word', () => {
-  assert.equal(CATEGORIES.length, 5);
+test('dictionary has 14 categories, 2000 normalized unique entries, and rotating answers', () => {
+  assert.equal(CATEGORIES.length, 14);
   assert.equal(DIFFICULTIES.length, 4);
+  const unique = new Set();
   for (const category of CATEGORIES) {
-    const allWords = WORD_PACKS[category].flat();
-    assert.equal(new Set(allWords.map((word) => word.toUpperCase())).size, 80);
     for (const [index, difficulty] of DIFFICULTIES.entries()) {
       const pack = WORD_PACKS[category][index];
-      assert.equal(pack.length, 20);
-      for (const word of pack) assert.match(word, /[A-Za-z]/);
+      assert(pack.length >= 20, `${category} / ${difficulty}`);
       assert.equal(pickWord(category, difficulty, undefined, () => 0), pack[0]);
       assert.equal(pickWord(category, difficulty, pack[0], () => 0), pack[1]);
+      if (category === MIXED_CATEGORY) continue;
+      for (const word of pack) {
+        assert(word.length <= 100 && /[A-Za-z]/.test(word));
+        const key = answerKey(word);
+        assert(!unique.has(key), word);
+        unique.add(key);
+      }
     }
   }
+  assert(unique.size >= 2000);
+  assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), unique);
+});
+
+test('accented letters match physical keyboard input and full answers ignore normalized punctuation', () => {
+  const round = createRound({ answer: 'Crème brûlée', lives: 6, seconds: 0 });
+  assert.equal(round.apply('letter', 'e'), 'correct');
+  assert.equal(round.snapshot().tiles.filter((letter) => letter === 'E').length, 4);
+  assert.equal(round.apply('word', 'crème-brûlée'), 'correct');
 });

@@ -1,6 +1,6 @@
 # Last Letter
 
-Last Letter v0.3 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The five built-in categories and four difficulties contain 400 words and titles.
+Last Letter v0.4 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
 ## Local development
 
@@ -59,3 +59,5 @@ Use one service instance. Rooms and session identifiers are in memory and are lo
 - `src/online.js` renders online screens and sends moves to the server. `src/avatars.js` draws the original pixel avatars.
 
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).
+
+The dictionary combines curated themed lists and selected Princeton WordNet headwords. Difficulty considers familiarity, spelling patterns, and uncommon letters. See the [WordNet license](public/licenses/WORDNET.txt).
