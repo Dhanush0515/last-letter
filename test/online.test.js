@@ -266,3 +266,17 @@ test('only hosts upload valid room word packs and clients see metadata until res
   const second = await host.until(({ match }) => match.phase === 'results');
   assert.notEqual(second.match.report[0].answer, first.match.report[0].answer);
 });
+
+test('Hangman character selection is validated, visible to peers, and restored on resume', async (t) => {
+  const { room, client } = await arcade(t);
+  const [host, guest] = await room('duel');
+  await guest.reject('character', { character: 'unknown' }, /valid/i);
+  await guest.ok('character', { character: 'wizard' });
+  await host.until(({ players }) => players.some((player) => player.id === guest.state.self && player.character === 'wizard'));
+  assert.equal(host.state.players.find(({ id }) => id === guest.state.self).avatar, 'ghost');
+  guest.socket.disconnect();
+  await host.until(({ players }) => players.some((player) => player.id === guest.state.self && !player.connected));
+  const resumed = await client();
+  await resumed.ok('resume', { token: guest.token });
+  await resumed.until(({ players }) => players.some((player) => player.id === guest.state.self && player.character === 'wizard'));
+});

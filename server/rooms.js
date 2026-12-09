@@ -1,3 +1,4 @@
+import { validCharacter } from '../src/characters.js';
 import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { CATEGORIES, DIFFICULTIES } from '../src/words.js';
@@ -23,7 +24,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
   const sessions = new Map();
 
   function publish(room) {
-    const players = room.players.map(({ id, name, avatar, connected, ready }) => ({ id, name, avatar, connected, ready }));
+    const players = room.players.map(({ id, name, avatar, character, connected, ready }) => ({ id, name, avatar, character, connected, ready }));
     for (const player of room.players) {
       if (!player.connected) continue;
       const view = {
@@ -135,6 +136,8 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
           const name = typeof input.name === 'string' ? input.name.trim() : '';
           requireAction(name.length >= 1 && name.length <= 20 && !/[\u0000-\u001f\u007f]/.test(name)
             && AVATARS.includes(input.avatar), 'Enter a guest name and choose an avatar.');
+          const character = input.character ?? 'classic';
+          requireAction(validCharacter(character), 'Choose a valid Hangman character.');
           if (action === 'create') {
             requireAction(rooms.size < MAX_ROOMS, 'The arcade is full. Try again later.');
             const settings = settingsFrom(defaultSettings, { mode: input.mode ?? 'duel' });
@@ -152,7 +155,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
             requireAction(!room.closed && !room.match, 'Room unavailable or match already started.');
             requireAction(room.players.length < (room.settings.mode === 'duel' ? 2 : 6), 'Room is full.');
           }
-          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, room, ready: false };
+          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false };
           room.players.push(player);
           room.host ??= player.id;
           sessions.set(player.token, player);
@@ -198,6 +201,10 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
             case 'ready':
               requireAction(!match && typeof input.ready === 'boolean', 'Ready is only available in the lobby.');
               player.ready = input.ready;
+              break;
+            case 'character':
+              requireAction(!match && validCharacter(input.character), 'Choose a valid lobby character.');
+              player.character = input.character;
               break;
             case 'kick': {
               requireAction(host && !match && input.target !== player.id, 'Only the lobby host can remove other players.');

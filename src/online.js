@@ -1,3 +1,5 @@
+import { CHARACTERS, characterOptions, getCharacter, saveCharacter } from './characters.js';
+import { drawArcade, react } from './art.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { io } from 'socket.io-client';
 import { CATEGORIES, DIFFICULTIES } from './words.js';
@@ -62,7 +64,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         return message(response.error);
       }
       if (action === 'leave') exit();
-      else if (response.feedback) message(messages[response.feedback] ?? '');
+      else if (response.feedback) {
+        message(messages[response.feedback] ?? '');
+        requestAnimationFrame(() => react(root.querySelector('.online-stage canvas'), response.feedback));
+      }
       else message('');
     });
   }
@@ -90,6 +95,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         progress && `${progress.outcome === 'playing' ? '' : `${progress.outcome} · `}♥ ${progress.lives}`,
         progress?.revealed !== undefined && `${progress.revealed} found`,
         progress && progress.points > 0 && `${progress.points} pts`,
+        !match && player.character && CHARACTERS[player.character]?.name,
       ].filter(Boolean).join(' · ');
       return `<li class="player-card ${match?.turn === player.id ? 'acting' : ''} ${changedLives.has(player.id) ? 'life-lost' : ''}">
         ${avatar(player.avatar)}<div><strong>${escapeHtml(player.name)}</strong><small>${labels}</small></div>
@@ -120,6 +126,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     return `<h1 class="screen-title" tabindex="-1">ROOM ${state.code}</h1>
       <button class="text-button" data-online="copy">Copy invitation link</button>
       ${cards()}
+      <label>Hangman character<select id="room-character">${characterOptions(state.players.find(({ id }) => id === state.self).character)}</select></label>
       <form id="online-settings">
         <fieldset class="settings" ${host ? '' : 'disabled'}>
           <legend>Match settings</legend>
@@ -168,6 +175,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       </div>
       ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
         !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
+      <div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <div class="word" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
       <div class="keyboard" aria-label="Letter keyboard">${keys.map((row) => `<div class="key-row">${[...row].map((letter) =>
         `<button class="key" data-online="letter" data-letter="${letter}" ${disabled || match.letters[letter] ? 'disabled' : ''}
@@ -187,7 +195,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       `<li><span>${ordinal(row.rank)} · ${playerName(row.id)}</span>
         <strong>${row.points} pts</strong>${row.answer ? `<small>${escapeHtml(row.answer)} · ${row.outcome} · ♥ ${row.remainingLives}${row.elapsed === undefined ? '' :
         ` · ${row.elapsed.toFixed(1)}s · ${row.accuracy === null ? '—' : `${row.accuracy}%`}`}</small>` : ''}</li>`).join('')}</ol></section>`;
-    return `<h1 class="screen-title" tabindex="-1">${final ? 'MATCH COMPLETE' : 'ROUND COMPLETE'}</h1>
+    return `<div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
+      <h1 class="screen-title" tabindex="-1">${final ? 'MATCH COMPLETE' : 'ROUND COMPLETE'}</h1>
       ${final ? `<p class="podium-title">${winners.length > 1 ? 'Tied winners' : winners[0].id === state.self ? 'Victory!' : 'Winner'} ·
         ${winners.map(({ id }) => playerName(id)).join(', ')}</p>
         <div class="podium">${match.totals.filter(({ rank }) => rank <= 3).map(({ rank, id }) =>
@@ -220,6 +229,16 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       target?.focus({ preventScroll: true });
       if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
     }
+    const stage = root.querySelector('.online-stage canvas');
+    if (stage) {
+      const player = state.players.find(({ id }) => id === state.self);
+      const progress = match.progress?.find(({ id }) => id === state.self);
+      const finished = match.report?.find(({ id }) => id === state.self);
+      const won = match.phase === 'final' ? match.totals[0].points === match.totals.find(({ id }) => id === state.self)?.points : finished?.rank === 1;
+      const lost = state.settings.lives - (progress?.lives ?? finished?.remainingLives ?? state.settings.lives);
+      drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
+      if (!same && match.report) react(stage, won ? 'victory' : 'defeat');
+    }
     lastScreen = screen;
     message(feedback);
     clock();
@@ -248,13 +267,19 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     else send(action);
   });
 
+  root.addEventListener('change', (event) => {
+    if (event.target.id !== 'room-character') return;
+    saveCharacter(event.target.value);
+    send('character', { character: event.target.value });
+  });
+
   root.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.target;
     const data = new FormData(form);
     if (form.id === 'online-entry') {
       const action = event.submitter?.value ?? 'join';
-      send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'),
+      send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'), character: getCharacter(),
         mode: mode === 'duel' ? 'duel' : 'independent' });
     } else if (form.id === 'online-settings') {
       const settings = Object.fromEntries(data);

@@ -1,6 +1,6 @@
 # Last Letter
 
-Last Letter v0.4 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter v0.5 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
 ## Local development
 
@@ -67,3 +67,5 @@ The dictionary combines curated themed lists and selected Princeton WordNet head
 Open **Word packs** from the main menu to create, edit, rename, delete, import, or export personal packs. TXT files use one answer per line. JSON accepts an array of answers or an object with `name` and `words`. Packs contain 2–80 distinct entries of up to 60 characters. Imports are limited to 12 KB.
 
 Select a pack in solo setup or as a private room host. A pack can replace the built-in category or mix with the configured difficulty. Custom entries are available at all difficulties. A room retains its server-side copy through host migration. Guests receive the pack name and count, with answers revealed only in the round results.
+
+**Characters** lets you preview and select eight original Hangman sprites. Your choice is saved on this browser and appears in multiplayer independently of your guest avatar.

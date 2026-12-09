@@ -1,3 +1,5 @@
+import { getCharacter } from './characters.js';
+import { openCharacters } from './character-screen.js';
 import { answerKey } from './word-format.js';
 import { openPacks } from './pack-screen.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
@@ -5,7 +7,7 @@ import { openOnline } from './online.js';
 import './style.css';
 import { ALPHABET, createRound } from './round.js';
 import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
-import { drawArcade } from './art.js';
+import { drawArcade, react } from './art.js';
 
 const app = document.querySelector('#app');
 const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0 };
@@ -46,8 +48,9 @@ function menu() {
         <button class="mode online-mode" data-action="party"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>2–6 PLAYERS</small></button>
       </div>
       <button class="text-button" data-action="packs">Word packs</button>
+      <button class="text-button" data-action="characters">Characters</button>
     </section>`);
-  drawArcade(app.querySelector('canvas'));
+  drawArcade(app.querySelector('canvas'), 6, 6, getCharacter());
 }
 
 function options(values, selected, label = (value) => value) {
@@ -141,7 +144,8 @@ function renderRound(feedback) {
     return;
   }
   const lost = settings.lives - state.remainingLives;
-  drawArcade(board.canvas, lost, settings.lives);
+  drawArcade(board.canvas, lost, settings.lives, getCharacter());
+  react(board.canvas, feedback);
   board.lives.textContent = `♥ ${state.remainingLives} / ${settings.lives}`;
   board.word.setAttribute('aria-label', state.tiles.map((tile) => tile ?? 'blank').join(' '));
   board.word.innerHTML = state.tiles.map((tile) => {
@@ -176,7 +180,9 @@ function results(state) {
       <button class="text-button" data-action="menu">← Main menu</button>
     </section>`);
   app.querySelector('#answer').textContent = state.answer;
-  drawArcade(app.querySelector('canvas'), settings.lives - state.remainingLives, settings.lives);
+  const canvas = app.querySelector('canvas');
+  drawArcade(canvas, win ? settings.lives : settings.lives - state.remainingLives, settings.lives, getCharacter());
+  react(canvas, win ? 'victory' : 'defeat');
 }
 
 function guess(action, value) {
@@ -188,6 +194,7 @@ app.addEventListener('click', (event) => {
   if (!button) return;
   const { action, letter } = button.dataset;
   if (letter) guess('letter', letter);
+  if (action === 'characters') openCharacters({ app, show, menu });
   if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
   if (action === 'duel' || action === 'party') openOnline({ app, show, menu, mode: action });

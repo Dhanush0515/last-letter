@@ -245,3 +245,18 @@ dd { margin: 7px 0 0; color: var(--lavender); font-weight: bold; }
 #pack-form textarea { width: 100%; color: inherit; font: inherit; background: #0e1324; border: 1px solid var(--line); padding: 12px; }
 .pack-import { display: grid; gap: 4px; min-width: 0; }
 .pack-import input { width: 100%; }
+
+.character-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 12px; }
+.character-card { display: grid; place-items: center; gap: 6px; border: 1px solid var(--line); background: #12152a; color: var(--muted); padding: 10px; }
+.character-card canvas { width: min(100%, 116px); }
+.character-card[aria-pressed="true"], .character-card:hover { border-color: var(--yellow); color: var(--yellow); }
+#room-character { margin: 0 0 12px 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .character-card:hover canvas, .character-card[aria-pressed="true"] canvas { animation: sprite-hop 1s steps(4) infinite; }
+  canvas[data-reaction="correct"], canvas[data-reaction="victory"] { animation: sprite-hop .38s steps(4) 2; }
+  canvas[data-reaction="incorrect"], canvas[data-reaction="defeat"] { animation: sprite-shake .38s steps(4); }
+  canvas[data-reaction="hint"] { animation: sprite-glint .5s steps(4); }
+  @keyframes sprite-hop { 50% { transform: translateY(-5px); } }
+  @keyframes sprite-shake { 25%, 75% { transform: translateX(4px); } 50% { transform: translateX(-4px); filter: saturate(2); } }
+  @keyframes sprite-glint { 50% { filter: brightness(1.6); } }
+}
