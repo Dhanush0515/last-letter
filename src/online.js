@@ -80,7 +80,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         message(messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
         if (status) status.dataset.feedback = response.feedback;
-        requestAnimationFrame(() => react(root.querySelector('.online-stage canvas'), response.feedback));
+        const activeRound = state?.match?.roundId;
+        requestAnimationFrame(() => {
+          if (state?.match?.phase === 'play' && state.match.roundId === activeRound) react(root.querySelector('.online-stage canvas'), response.feedback);
+        });
       }
       else message('');
     });

@@ -78,6 +78,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
       room.host = room.players.find((player) => player.connected)?.id ?? null;
     }
     room.match?.tick();
+    if (room.match?.previous) room.previous = room.match.previous;
   }
 
   function attach(socket, player) {
@@ -93,7 +94,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
     requireAction(room.players.length >= 2 && room.players.length <= maximum, 'Set the correct player count for this mode.');
     requireAction(room.players.every((player) => player.connected && player.ready), 'All players must be connected and ready.');
     room.matchId = randomUUID();
-    room.match = new Match(room.settings, room.players, now, room.customPack);
+    room.match = new Match(room.settings, room.players, now, room.customPack, room.previous);
   }
 
   function lobby(room) {

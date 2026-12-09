@@ -27,13 +27,14 @@ function rank(rows, shared) {
 }
 
 export class Match {
-  constructor(settings, players, now = Date.now, customPack) {
+  constructor(settings, players, now = Date.now, customPack, previous) {
     this.settings = { ...settings };
     const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
     const words = customPack ? [...(customPack.mix ? builtIn : []), ...customPack.words] : builtIn;
     this.pool = [...new Map(words.map((word) => [answerKey(word), word])).values()];
     this.players = players;
     this.now = now;
+    this.previous = previous;
     this.number = 0;
     this.roundId = 0;
     this.total = new Map(players.map(({ id }) => [id, 0]));

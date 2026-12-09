@@ -1,64 +1,72 @@
-// Selected English headwords from Princeton WordNet. See public/licenses/WORDNET.txt.
+// Selected English headwords from Princeton WordNet with editorial substitutions.
+// See public/licenses/WORDNET.txt.
 export const english = [
-  'Time|Figure|Material|Name|Case|Information|Effect|World|Smoke|Picture|Piece|Finger|Letter|System|Language|Book|Meani'
-      + 'ng|Noise|Song|Part|Problem|Term|Ball|Page|Facility|Tale|Coat|Reason|Chest|Sound|Fact|Apartment|Fraction|Message|Area'
-      + '|Store|Description|Heart|Wind|Equipment|History|Stage|Steps|Corpse|Structure|Address|Field|Sentence|Demand|Desk|Forc'
-      + 'e|Subject|Reply|Gate|Feature|Movement|English|Apparatus|Shot|Impact|Novel|Detergent|Branch|Truck|Steel|Plate|Collage'
-      + '|Hypothalamus|Breath|Island|Studio|Motion|Boat|Poem|Barrel|Concrete|Bunk|Tent|Phrase|Recording|Theorem|Television|Ne'
-      + 'st|Bronchiole|Papers|Knife|Tape|Square|Lamp|Study|Tool|Railroad|Defeat|Protest|Fabric|Preaching|Talk|Wood|Garage|Ant'
-      + 'igen|Roadway|Blue|Marble|Root|Sight|Condition|Furniture|Fallout|Reflection|Athabascan|Bench|Verb|Detail|Kidney|Soap|'
-      + 'Definition|Pacific|Steeple|Honor|Consequence|Ceremony|Pattern|Horn|Shift|Turn|Cathode|Cure|Funeral|Layer|Promise|Str'
-      + 'ain|Workbench|Agreement|Conversion|Heel|Chart|Salt|Wrist|Earthquake|Lesson|Threat|Emergency|Catkin|Denial|Platform|S'
-      + 'piral|Bomb|Content|Supplement|Card|Luck|Wash|Allusion|Disaster|Inventory|Reception|Accordance|Illustration|Rhythm|An'
-      + 'tiserum|Closet|Dialect|Grounds|Lumber|Nail|Permit|Reading|Septum|Towel|Mixture|Improvement|Proposition|Match|Spur|Co'
-      + 'tton|Chemical|Diagram|Hormone|Publication|Vocabulary|Repetition|Creek|Criticism|Handkerchief|Proclamation|Announceme'
-      + 'nt|Bristle|Clamor|Display|Filter|Graphite|Hudson|Mucosa|Praise|Rope|Shriek|Topic|Venus|Cart|Gland|Plan|Slit|Trunk|Op'
-      + 'inion|Accent',
-  'Assent|Celebration|Collar|Derision|Fireplace|Ladder|Monocle|Protease|Slipper|Tribute|Award|Nerve|Truth|Construction|'
-      + 'Additive|Circulation|Epidemic|Greeting|Progress|Surprise|Bang|Corn|Gown|Plot|Switch|Aisle|Bridle|Castle|Cone|Documen'
-      + 't|Garment|Locker|Misfortune|Place|Sermon|Stocking|Thread|Wonder|Continent|Indictment|Prohibition|Bulb|Skull|Verse|At'
-      + 'mosphere|Cathedral|Commentary|Counseling|Easel|Glycerine|Imprecation|Lignite|Microphone|Pavement|Portion|Russian|Ver'
-      + 'anda|Ballad|Member|Affair|Challenge|Contact|Footstep|Obstruction|Promotion|Trousers|Band|Clip|Pecs|Sink|Cholesterol|'
-      + 'Contraceptive|Periphery|Triamcinolone|Apron|Bonfire|Cape|Closeup|Devil|Exclamation|Foyer|Harmony|Impulse|Lake|Nectar'
-      + '|Pane|Prison|Saturn|Silver|Spine|Subway|Vowel|Mill|Sewer|Paragraph|Insinuation|Textile|Aorta|Bargain|Briefcase|Catal'
-      + 'og|Deformation|Edition|Fairytale|Grapevine|Idiom|Laurels|Milestone|Overcoat|Proverb|Refrain|Separation|Telegraph|Thi'
-      + 'ouracil|Verbena|Decree|Appendix|Alkali|Atlantic|Catastrophe|Epithet|Guarantee|Induction|Medicine|Prednisone|Residenc'
-      + 'e|Testimonial|Windshield|Drift|Fort|Knob|Short|Slab|Whip|Denunciation|Forefinger|Passageway|Storehouse|Boxcar|Zinc|B'
-      + 'urr|Cycle|Pathway|Pulp|Spleen|Trill|Mississippi|Concession|Schoolhouse|Adjustment|Banister|Bludgeon|Brake|Burden|Cau'
-      + 'tion|Complaint|Curbside|Deal|Dirge|Finale|Fumes|Grove|Hamper|Insult|Lordship|Microwave|Navel|Onslaught|Packing|Pigme'
-      + 'nt|Plowshare|Razor|Route|Scrape|Setup|Silo|Soundtrack|Stadium|Tangle|Triangle|Veil|Wail|Wreath|Defense|Connotation|T'
-      + 'ransformation|Anatomy|Asterisk|Bellow|Bravado|Cartoon|Clapping|Compound|Corral|Defiance|Downpour|Enclosure|Flattery|'
-      + 'Gage|Gospels|Guess|Huddle|Intima|Local|Manual',
-  'Middle|Mouthpiece|Noun|Orifice|Parable|Polybutene|Producer|Receipt|Revision|Roaring|Sanction|Shielding|Spelling|Suns'
-      + 'hade|Telegram|Transit|Wallet|Breeze|Flux|Journalism|Alabaster|Approach|Bibliography|Centerfield|Damnation|Edifice|Ha'
-      + 'ndwriting|Implement|Intrusion|Myofibrilla|Partition|Rendition|Resorcinol|Submucosa|Terrace|Impinging|Blind|Clash|Duc'
-      + 't|Frost|Hint|Park|Raft|Rush|Shock|Stern|Swatch|Trench|Worst|Authorization|Commandment|Counterpoint|Hawaiian|Monosyll'
-      + 'able|Protestation|Smokehouse|Treatment|Bloom|Buggy|Coop|Fracas|Knock|Rooms|Smash|Test|Clotheshorse|Engagement|Intren'
-      + 'chment|Recrimination|Significance|Attack|Hatchway|Motto|Sarcasm|Synonym|Icebox|Quake|Catcall|Monsoon|Abridgment|Amul'
-      + 'et|Backdrop|Bathos|Bedpost|Binder|Blare|Bluster|Boiler|Boulevard|Bowlder|Brevity|Cantle|Chariot|Cipher|Coating|Copin'
-      + 'g|Crate|Cylinder|Daring|Dewar|Diplomacy|Drumlin|Epigram|Fadeout|Feast|Flowing|Forecasting|Fuse|Glue|Granule|Guide|Ha'
-      + 'irdo|Heading|Hostelry|Inset|Launcher|Lineup|Luger|Marking|Mayflower|Mire|Moire|Motel|Orange|Overhang|Panel|Peal|Peru'
-      + 'sal|Pike|Pleat|Pouch|Pulsation|Rawhide|Rivulet|Safety|Sampler|Scourge|Shamrock|Showing|Slaughter|Soutane|Special|Sta'
-      + 'men|Sternum|Swathing|Talking|Thruway|Toweling|Tripod|Upshot|Velours|Wafer|Windbreak|Worsted|Yoke|Settlement|Agate|Am'
-      + 'phibology|Armoire|Balinese|Benefit|Bleachers|Breastwork|Buffet|Cadaver|Cantilever|Cartwheel|Censure|Chuckle|Conveyor'
-      + '|Corona|Cufflink|Daybed|Derivation|Dichondra|Displacement|Drumhead|Enamel|Facsimile|Fieldstone|Flooring|Forearm|Gall'
-      + 'ows|Gauge|Gleaming|Grocery|Heater|Honeysuckle|Humming|Italic|Landrover|Lease|Linden|Loudspeaker|Mackinaw|Marker|Mena'
-      + 'ce|Monograph|Negative|Nuthouse|Offspring|Ordinance|Outflow|Parsonage|Pedestal',
-  'Phosgene|Poplin|Preface|Proviso|Raising|Registry|Reprint|Rostrum|Ruler|Salish|Screenplay|Shinbone|Shortcut|Sieve|Sim'
-      + 'ile|Snapshot|Southernism|Splatter|Stairwell|Subfigure|Superlative|Sweater|Telegraphy|Throbbing|Trapping|Trinket|Turn'
-      + 'table|Vagabond|Vestige|Waning|Wineglass|Yucca|Admission|Ammoniac|Areaway|Banging|Bottleneck|Cadence|Cheekbone|Clodho'
-      + 'pper|Commissary|Contrabass|Counterpart|Cushioning|Demonstrative|Directive|Dispenser|Doggerel|Entrant|Fanfare|Footpri'
-      + 'nt|Giggle|Hellenic|Icicle|Inaugural|Inflection|Italian|Leaflet|Mandamus|Missouri|Munition|Oilcloth|Overshoe|Parenthe'
-      + 'sis|Perforation|Portuguese|Radiator|Remission|Rigger|Rumanian|Scoreboard|Seedpod|Shirtfront|Snapdragon|Steakhouse|Su'
-      + 'bscription|Swimsuit|Telepathy|Thriller|Tollhouse|Triphammer|Underwear|Washbasin|Withdrawal|Phalanx|Bogy|Brink|Clang|'
-      + 'Cork|Crust|Drag|Flyer|Glow|Harp|Hilt|Links|Myrtle|Pantry|Push|Romp|Scrap|Shed|Stub|Thaw|Twig|Want|Whir|Yacht|Affidav'
-      + 'it|Appalling|Assemblage|Calculus|Catecholamine|Coffeepot|Confirmation|Crossroad|Electromagnet|Floorboard|Foreknowled'
-      + 'ge|Histrionics|Inundation|Letterhead|Monochrome|Phonograph|Premiere|Recognition|Rooftree|Shirtsleeve|Specification|S'
-      + 'ubcontinent|Toothbrush|Unification|Jade|Alpha|Bleb|Capstan|Crunch|Doll|Fender|Handclasp|Hoot|Lever|Medley|Moss|Pidgi'
-      + 'n|Remedy|Siding|Splash|Stitch|Thwart|Western|Abstractionism|Arrangement|Capacitance|Coffeehouse|Counterbalance|Disse'
-      + 'nsion|Haberdashery|Infinitive|Iodocompound|Precipitate|Statuette|Cadenza|Journalese|Suffix|Barrack|Cosmos|Finding|Gr'
-      + 'istmill|Steppe|Trestle|Aftereffect|Confrontation|Incantation|Noradrenaline|Recurrence|Exhortation|Bandstand|Dresser|'
-      + 'Pinning|John|Independence|Reappearance|Justification|Misinterpretation|Oxytetracycline|Azimuth|Exit|Jibe|Oxcart|Quer'
-      + 'y|Squeal|Excelsior|Junction|Peroxide|Sforzando|Xylophone|Crucifix|Extremity|Requisition|Junk|Buzz|Acquiescence|Kleen'
-      + 'ex|Reharmonization',
+  "Time|Figure|Material|Name|Case|Information|Effect|World|Smoke|Picture|Piece|Finger|Letter|System|Language"
+    + "|Book|Meaning|Noise|Song|Part|Problem|Term|Ball|Page|Facility|Tale|Coat|Reason|Chest|Sound|Fact|Apartment"
+    + "|Fraction|Message|Area|Store|Description|Heart|Wind|Equipment|History|Stage|Steps|Broom|Structure|Address"
+    + "|Field|Sentence|Demand|Desk|Force|Subject|Reply|Gate|Feature|Movement|English|Apparatus|Shot|Impact|Novel"
+    + "|Detergent|Branch|Truck|Steel|Plate|Collage|Notebook|Breath|Island|Studio|Motion|Boat|Poem|Barrel|Concrete"
+    + "|Bunk|Tent|Phrase|Recording|Theorem|Television|Nest|Bookcase|Papers|Knife|Tape|Square|Lamp|Study|Tool"
+    + "|Railroad|Defeat|Protest|Fabric|Preaching|Talk|Wood|Garage|Antigen|Roadway|Blue|Marble|Root|Sight|Condition"
+    + "|Furniture|Fallout|Reflection|Postcard|Bench|Verb|Detail|Kidney|Soap|Definition|Stairway|Steeple|Honor"
+    + "|Consequence|Ceremony|Pattern|Horn|Shift|Turn|Sandbox|Cure|Funeral|Layer|Promise|Strain|Workbench|Agreement"
+    + "|Conversion|Heel|Chart|Salt|Wrist|Earthquake|Lesson|Threat|Emergency|Catkin|Denial|Platform|Spiral|Curtain"
+    + "|Content|Supplement|Card|Luck|Wash|Allusion|Disaster|Inventory|Reception|Accordance|Illustration|Rhythm"
+    + "|Bandage|Closet|Dialect|Grounds|Lumber|Nail|Permit|Reading|Septum|Towel|Mixture|Improvement|Proposition|Match"
+    + "|Spur|Cotton|Chemical|Diagram|Hormone|Publication|Vocabulary|Repetition|Creek|Criticism|Handkerchief"
+    + "|Proclamation|Announcement|Bristle|Clamor|Display|Filter|Graphite|Parcel|Doormat|Praise|Rope|Shriek|Topic"
+    + "|Venus|Cart|Gland|Plan|Slit|Trunk|Opinion|Accent",
+  "Assent|Celebration|Collar|Derision|Fireplace|Ladder|Monocle|Protease|Slipper|Tribute|Award|Nerve|Truth"
+    + "|Construction|Additive|Circulation|Epidemic|Greeting|Progress|Surprise|Bang|Corn|Gown|Plot|Switch|Aisle"
+    + "|Bridle|Castle|Cone|Document|Garment|Locker|Misfortune|Place|Sermon|Stocking|Thread|Wonder|Continent"
+    + "|Indictment|Prohibition|Bulb|Skull|Verse|Atmosphere|Cathedral|Commentary|Counseling|Easel|Glycerine"
+    + "|Imprecation|Lignite|Microphone|Pavement|Portion|Russian|Veranda|Ballad|Member|Affair|Challenge|Contact"
+    + "|Footstep|Obstruction|Promotion|Trousers|Band|Clip|Shoulder|Sink|Cholesterol|Scarecrow|Periphery|Chandelier"
+    + "|Apron|Bonfire|Cape|Closeup|Devil|Exclamation|Foyer|Harmony|Impulse|Lake|Nectar|Pane|Prison|Saturn|Silver"
+    + "|Spine|Subway|Vowel|Mill|Sewer|Paragraph|Insinuation|Textile|Aorta|Bargain|Briefcase|Catalog|Deformation"
+    + "|Edition|Fairytale|Grapevine|Idiom|Laurels|Milestone|Overcoat|Proverb|Refrain|Separation|Telegraph|Waterwheel"
+    + "|Verbena|Decree|Appendix|Alkali|Atlantic|Catastrophe|Epithet|Guarantee|Induction|Medicine|Weathering"
+    + "|Residence|Testimonial|Windshield|Drift|Fort|Knob|Short|Slab|Whip|Denunciation|Forefinger|Passageway"
+    + "|Storehouse|Boxcar|Zinc|Burr|Cycle|Pathway|Pulp|Spleen|Trill|Mississippi|Concession|Schoolhouse|Adjustment"
+    + "|Banister|Bludgeon|Brake|Burden|Caution|Complaint|Curbside|Deal|Dirge|Finale|Fumes|Grove|Hamper|Insult"
+    + "|Lordship|Microwave|Navel|Onslaught|Packing|Pigment|Plowshare|Razor|Route|Scrape|Setup|Silo|Soundtrack"
+    + "|Stadium|Tangle|Triangle|Veil|Wail|Wreath|Defense|Connotation|Transformation|Anatomy|Asterisk|Bellow|Bravado"
+    + "|Cartoon|Clapping|Compound|Corral|Defiance|Downpour|Enclosure|Flattery|Gage|Quotation|Guess|Huddle"
+    + "|Conservatory|Local|Manual",
+  "Middle|Mouthpiece|Noun|Orifice|Parable|Polybutene|Producer|Receipt|Revision|Roaring|Sanction|Shielding"
+    + "|Spelling|Sunshade|Telegram|Transit|Wallet|Breeze|Flux|Journalism|Alabaster|Approach|Bibliography|Centerfield"
+    + "|Damnation|Edifice|Handwriting|Implement|Intrusion|Myofibril|Partition|Rendition|Resorcinol|Submucosa|Terrace"
+    + "|Impinging|Blind|Clash|Duct|Frost|Hint|Park|Raft|Rush|Shock|Stern|Swatch|Trench|Worst|Authorization"
+    + "|Commandment|Counterpoint|Hawaiian|Monosyllable|Protestation|Smokehouse|Treatment|Bloom|Buggy|Coop|Fracas"
+    + "|Knock|Rooms|Smash|Test|Clotheshorse|Engagement|Entrenchment|Recrimination|Significance|Attack|Hatchway|Motto"
+    + "|Sarcasm|Synonym|Icebox|Quake|Catcall|Monsoon|Abridgment|Amulet|Backdrop|Bathos|Bedpost|Binder|Blare|Bluster"
+    + "|Boiler|Boulevard|Escarpment|Brevity|Cantle|Chariot|Cipher|Coating|Coping|Crate|Cylinder|Daring|Dewar"
+    + "|Diplomacy|Drumlin|Epigram|Fadeout|Feast|Flowing|Forecasting|Fuse|Glue|Granule|Guide|Hairdo|Heading|Hostelry"
+    + "|Inset|Launcher|Lineup|Luger|Marking|Mayflower|Mire|Moire|Motel|Orange|Overhang|Panel|Peal|Perusal|Pike|Pleat"
+    + "|Pouch|Pulsation|Rawhide|Rivulet|Safety|Sampler|Scourge|Shamrock|Showing|Slaughter|Soutane|Special|Stamen"
+    + "|Sternum|Swathing|Talking|Thruway|Toweling|Tripod|Upshot|Velours|Wafer|Windbreak|Worsted|Yoke|Settlement"
+    + "|Agate|Amphibology|Armoire|Balinese|Benefit|Bleachers|Breastwork|Buffet|Cadaver|Cantilever|Cartwheel|Censure"
+    + "|Chuckle|Conveyor|Corona|Cufflink|Daybed|Derivation|Dichondra|Displacement|Drumhead|Enamel|Facsimile"
+    + "|Fieldstone|Flooring|Forearm|Gallows|Gauge|Gleaming|Grocery|Heater|Honeysuckle|Humming|Italic|Sawmill|Lease"
+    + "|Linden|Loudspeaker|Mackinaw|Marker|Menace|Monograph|Negative|Boathouse|Offspring|Ordinance|Outflow|Parsonage"
+    + "|Pedestal",
+  "Phosgene|Poplin|Preface|Proviso|Raising|Registry|Reprint|Rostrum|Ruler|Salish|Screenplay|Shinbone|Shortcut"
+    + "|Sieve|Simile|Snapshot|Southernism|Splatter|Stairwell|Subfigure|Superlative|Sweater|Telegraphy|Throbbing"
+    + "|Trapping|Trinket|Turntable|Vagabond|Vestige|Waning|Wineglass|Yucca|Admission|Ammoniac|Areaway|Braggadocio"
+    + "|Bottleneck|Cadence|Cheekbone|Clodhopper|Commissary|Contrabass|Counterpart|Cushioning|Demonstrative|Directive"
+    + "|Dispenser|Doggerel|Entrant|Fanfare|Footprint|Giggle|Hellenic|Icicle|Inaugural|Inflection|Italian|Leaflet"
+    + "|Mandamus|Missouri|Munition|Oilcloth|Overshoe|Parenthesis|Perforation|Portuguese|Radiator|Remission|Rigger"
+    + "|Romanian|Scoreboard|Seedpod|Shirtfront|Snapdragon|Steakhouse|Subscription|Swimsuit|Telepathy|Thriller"
+    + "|Tollhouse|Triphammer|Underwear|Washbasin|Withdrawal|Phalanx|Bogey|Brink|Clang|Cork|Crust|Bruxism|Flyer|Glow"
+    + "|Harp|Hilt|Loxodrome|Myrtle|Pantry|Push|Romp|Scrap|Shed|Stub|Thaw|Twig|Wainscot|Whir|Yacht|Affidavit"
+    + "|Appalling|Assemblage|Calculus|Catecholamine|Coffeepot|Confirmation|Crossroad|Electromagnet|Floorboard"
+    + "|Foreknowledge|Histrionics|Inundation|Letterhead|Monochrome|Phonograph|Premiere|Recognition|Rooftree"
+    + "|Shirtsleeve|Specification|Subcontinent|Toothbrush|Unification|Jade|Alpha|Bleb|Capstan|Crunch|Doll|Fender"
+    + "|Handclasp|Hoot|Lever|Medley|Moss|Pidgin|Remedy|Siding|Splash|Stitch|Thwart|Western|Abstractionism"
+    + "|Arrangement|Capacitance|Coffeehouse|Counterbalance|Dissension|Haberdashery|Infinitive|Iodocompound"
+    + "|Precipitate|Statuette|Cadenza|Journalese|Suffix|Barrack|Cosmos|Finding|Gristmill|Steppe|Trestle|Aftereffect"
+    + "|Confrontation|Incantation|Noradrenaline|Recurrence|Exhortation|Bandstand|Dresser|Pinning|Monocotyledon"
+    + "|Independence|Reappearance|Justification|Misinterpretation|Oxytetracycline|Azimuth|Exit|Jibe|Oxcart|Query"
+    + "|Squeal|Excelsior|Junction|Peroxide|Sforzando|Xylophone|Crucifix|Extremity|Requisition|Juncture|Buzz"
+    + "|Acquiescence|Kymograph|Reharmonization",
 ];

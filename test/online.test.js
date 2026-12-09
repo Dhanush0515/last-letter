@@ -280,3 +280,32 @@ test('Hangman character selection is validated, visible to peers, and restored o
   await resumed.ok('resume', { token: guest.token });
   await resumed.until(({ players }) => players.some((player) => player.id === guest.state.self && player.character === 'wizard'));
 });
+
+test('six players can complete a shared race on a private pack and rematch without an immediate repeat', async (t) => {
+  const { room, setup, advance } = await arcade(t);
+  const players = await room('shared', 6);
+  const [host, guest] = players;
+  const words = ['Cocoa', 'Booth'];
+  await host.ok('settings', { settings: {}, customPack: { name: 'Two options', words, mix: false } });
+  await setup(players, { rounds: 1, lives: 10, seconds: 30 });
+  const wrong = await guest.ok('guess', { kind: 'letter', value: 'Z' });
+  assert.equal(wrong.feedback, 'incorrect');
+  await guest.until(({ match, self }) => match.progress.find(({ id }) => id === self).lives === 9);
+  await guest.ok('guess', { kind: 'word', value: words[0] });
+  if (guest.state.match.phase === 'play') {
+    const reply = await guest.send('guess', { kind: 'word', value: words[1] });
+    assert(reply.ok || /closed/.test(reply.error));
+  }
+  const { match } = await guest.until(({ match }) => match.phase === 'final');
+  assert.equal(match.report.length, 6);
+  assert.equal(match.totals[0].id, guest.state.self);
+  assert.equal(match.totals[0].points, 700);
+  assert.equal(match.performance.correct, 1);
+  assert.equal(match.performance.attempts, match.report[0].answer === words[0] ? 2 : 3);
+  await host.until(({ match }) => match.phase === 'final');
+  await host.ok('rematch');
+  await host.until(({ match: current }) => current.phase === 'play' && current.matchId !== match.matchId);
+  advance(30_000);
+  const next = await host.until(({ match }) => match.phase === 'final');
+  assert.notEqual(next.match.report[0].answer, match.report[0].answer);
+});

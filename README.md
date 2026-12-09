@@ -75,3 +75,7 @@ Select a pack in solo setup or as a private room host. A pack can replace the bu
 Display, volume, optional music, guest profile, and Hangman character choices stay in this browser. Synthesized effects and music start after a keyboard or pointer interaction. CRT scanlines and reduced motion are configurable, and the game also respects the operating system's reduced-motion setting.
 
 Player Records tracks finished solo rounds and online matches, including wins, losses, weighted guess accuracy, best score, fastest solve, and current and best solo win streaks. An online match records its cumulative score and counts first-place ties as wins. Unfinished games are excluded. The latest 20 games and 15 local achievements cover solo streaks, difficulty, speed, word packs, multiplayer wins, Party modes, and six-player rooms.
+
+## Release checks
+
+Run `npm test` for solo regressions, room lifecycle, all four online modes, secret-answer handling, word-pack validation, character synchronization, and local record calculations. Run `npm run build` and `npm start` to exercise the same static bundle and Node entry point used by Render. With that process running, `curl -fsS http://127.0.0.1:3000/health` should return `{"ok":true}`.

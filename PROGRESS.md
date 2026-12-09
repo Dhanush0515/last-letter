@@ -6,4 +6,4 @@
 - Phase 4 (v0.5) complete. Arcade cabinet styling, screen transitions, last-life and timer indicators, responsive controls, and optional CRT and reduced-motion settings.
 - Phase 5 (v0.5) complete. Original synthesized sound effects and optional background loop, with persistent volume controls and gesture-based audio startup.
 - Phase 6 (v0.6) complete. Help, persistent guest settings, local records and 15 achievements, copy controls, reconnect feedback, and abandon confirmation.
-- Next: integration validation.
+- Phase 7 complete. Clean install, 22 passing Node tests, production build, local Render health endpoint, and Chromium checks at 320 px and 1280 px. No merge or deployment.
