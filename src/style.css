@@ -326,3 +326,6 @@ body {
   .panel:has(.keyboard) { padding-inline: 10px; }
   .key { min-height: 44px; }
 }
+
+.volume-label input[type="range"] { accent-color: var(--lavender); min-width: 0; max-width: 100%; flex: 1; }
+.volume-label output { min-width: 4ch; text-align: right; }

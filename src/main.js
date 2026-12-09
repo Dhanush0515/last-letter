@@ -1,3 +1,4 @@
+import { playSound, unlockAudio } from './audio.js';
 import { version } from '../package.json';
 import { applyDisplay } from './preferences.js';
 import { openSettings } from './settings-screen.js';
@@ -22,6 +23,14 @@ let round;
 let clock;
 let previous;
 let board;
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button:not(:disabled)');
+  if (button && !button.matches('.key, [data-action="hint"], [data-online="hint"]')) {
+    playSound(button.matches('.text-button, .mode') ? 'navigation' : 'select');
+  }
+}, { capture: true });
 
 function show(markup) {
   clearInterval(clock);
@@ -89,6 +98,7 @@ function start() {
   const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
   const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
   previous = pickFrom(pool, previous);
+  playSound('start');
   round = createRound({ ...settings, answer: previous });
   show(`
     <section class="panel">
@@ -133,6 +143,10 @@ function updateClock(state = round.snapshot()) {
   }
   const time = state.secondsLeft;
   board.timer.textContent = time === null ? 'TIMER OFF' : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+  if (time !== null && time <= 10 && !board.warned) {
+    board.warned = true;
+    playSound('countdown');
+  }
   board.timer.classList.toggle('danger', time !== null && time <= 10);
 }
 
@@ -178,6 +192,7 @@ function renderRound(feedback) {
 
 function results(state) {
   const win = state.outcome === 'won';
+  playSound(win ? 'victory' : 'defeat');
   show(`
     <section class="panel results">
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
@@ -199,7 +214,9 @@ function results(state) {
 }
 
 function guess(action, value) {
-  renderRound(round.apply(action, value));
+  const feedback = round.apply(action, value);
+  if (['correct', 'incorrect', 'hint'].includes(feedback)) playSound(feedback);
+  renderRound(feedback);
 }
 
 app.addEventListener('click', (event) => {

@@ -1,3 +1,4 @@
+import { playSound } from './audio.js';
 import { CHARACTERS, characterOptions, getCharacter, saveCharacter } from './characters.js';
 import { drawArcade, react } from './art.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
@@ -22,6 +23,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   let pending = false;
   let lastScreen;
   let closed = false;
+  let warnedDeadline;
   let changedLives = new Set();
 
   show('<section class="panel" id="online"></section>');
@@ -31,6 +33,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     for (const node of root.querySelectorAll('[data-deadline]')) {
       const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - Date.now() - offset) / 1000));
       node.classList.toggle('danger', seconds <= 10);
+      if (node.hasAttribute('data-round-clock') && seconds > 0 && seconds <= 10 && warnedDeadline !== node.dataset.deadline) {
+        warnedDeadline = node.dataset.deadline;
+        playSound('countdown');
+      }
       node.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     }
   }
@@ -66,6 +72,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       }
       if (action === 'leave') exit();
       else if (response.feedback) {
+        if (['correct', 'incorrect', 'hint'].includes(response.feedback)) playSound(response.feedback);
         message(messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
         if (status) status.dataset.feedback = response.feedback;
@@ -174,7 +181,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     return `${heading}${cards(match)}
       <div class="hud"><span>${MODES[state.settings.mode]}</span>
         <span>${turn}${match.turnDeadline ? ` · <strong data-deadline="${match.turnDeadline}"></strong>` : ''}</span>
-        <span>${match.deadline ? `Round <strong data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
+        <span>${match.deadline ? `Round <strong data-round-clock data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
       </div>
       ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
         !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
@@ -241,7 +248,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const lost = state.settings.lives - (progress?.lives ?? finished?.remainingLives ?? state.settings.lives);
       stage.parentElement.classList.toggle('last-life-stage', progress?.lives === 1);
       drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
-      if (!same && match.report) react(stage, won ? 'victory' : 'defeat');
+      if (!same && match.report) {
+        react(stage, won ? 'victory' : 'defeat');
+        playSound(won ? 'victory' : 'defeat');
+      }
     }
     lastScreen = screen;
     message(feedback);
@@ -320,6 +330,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   });
   socket.on('connect_error', () => message('Connecting to the arcade…'));
   socket.on('room:state', (next) => {
+    if (state && next.players.some(({ id }) => !state.players.some((player) => player.id === id))) playSound('join');
+    if (state && next.match && next.match.matchId !== state.match?.matchId) playSound('start');
     if (next.host !== state?.host || JSON.stringify([next.settings, next.customPack]) !== JSON.stringify([state?.settings, state?.customPack])) lastScreen = null;
     if (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId) feedback = '';
     const previousLives = new Map(state?.match?.progress?.map(({ id, lives }) => [id, lives]));
