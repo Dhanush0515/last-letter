@@ -1,3 +1,6 @@
+import { openHelp, openRecords } from './player-screens.js';
+import { record } from './player-records.js';
+import { independentScore } from './scoring.js';
 import { playSound, unlockAudio } from './audio.js';
 import { version } from '../package.json';
 import { applyDisplay } from './preferences.js';
@@ -20,6 +23,7 @@ const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seco
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
+let soloId;
 let clock;
 let previous;
 let board;
@@ -65,6 +69,8 @@ function menu() {
         <button class="text-button" data-action="packs">Word packs</button>
         <button class="text-button" data-action="characters">Characters</button>
         <button class="text-button" data-action="settings">Settings</button>
+        <button class="text-button" data-action="help">How to play</button>
+        <button class="text-button" data-action="records">Player records</button>
       </nav>
     </section>`);
   drawArcade(app.querySelector('canvas'), 6, 6, getCharacter());
@@ -98,6 +104,7 @@ function start() {
   const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
   const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
   previous = pickFrom(pool, previous);
+  soloId = crypto.randomUUID();
   playSound('start');
   round = createRound({ ...settings, answer: previous });
   show(`
@@ -193,12 +200,16 @@ function renderRound(feedback) {
 function results(state) {
   const win = state.outcome === 'won';
   playSound(win ? 'victory' : 'defeat');
+  const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings),
+    fastest: win ? state.elapsed : null, attempts: state.attempts, correct: state.correct,
+    difficulty: settings.difficulty, lives: state.remainingLives, custom: Boolean(settings.pack) });
   show(`
     <section class="panel results">
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <h1 class="screen-title ${win ? 'success' : 'danger'}" tabindex="-1">${win ? 'VICTORY!' : 'GAME OVER'}</h1>
       <p>${state.outcome === 'timeout' ? 'Time ran out. The answer was' : win ? 'You solved' : 'The answer was'}</p>
       <p id="answer" class="answer"></p>
+      ${unlocked ? `<p class="achievement-toast">${unlocked} achievement${unlocked === 1 ? '' : 's'} unlocked</p>` : ''}
       <dl class="stats">
         <div><dt>TIME</dt><dd>${state.elapsed.toFixed(1)}s</dd></div>
         <div><dt>ACCURACY</dt><dd>${state.accuracy === null ? '—' : `${state.accuracy}%`}</dd></div>
@@ -229,7 +240,9 @@ app.addEventListener('click', (event) => {
   if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
   if (action === 'duel' || action === 'party') openOnline({ app, show, menu, mode: action });
-  if (action === 'menu') menu();
+  if (action === 'menu' && (!board || confirm('Abandon this solo round?'))) menu();
+  if (action === 'help') openHelp({ app, show, menu });
+  if (action === 'records') openRecords({ app, show, menu });
   if (action === 'replay') start();
   if (action === 'hint') guess('hint');
 });

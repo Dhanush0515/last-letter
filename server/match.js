@@ -1,3 +1,5 @@
+import { independentScore } from '../src/scoring.js';
+export { independentScore } from '../src/scoring.js';
 import { answerKey, formatWord } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
 import { DIFFICULTIES, WORD_PACKS, pickFrom } from '../src/words.js';
@@ -11,11 +13,6 @@ export function requireAction(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-export function independentScore({ outcome, remainingLives, accuracy, elapsed }, { lives, seconds }) {
-  const won = outcome === 'won';
-  return Math.round((won ? 400 + 150 * Math.max(0, 1 - elapsed / (seconds || 90)) : 0)
-    + 250 * remainingLives / lives + 2 * (accuracy ?? 0));
-}
 
 function rank(rows, shared) {
   const compare = (a, b) => (shared ? 0 : Number(b.outcome === 'won') - Number(a.outcome === 'won'))
@@ -40,6 +37,7 @@ export class Match {
     this.number = 0;
     this.roundId = 0;
     this.total = new Map(players.map(({ id }) => [id, 0]));
+    this.performance = new Map(players.map(({ id }) => [id, { correct: 0, attempts: 0, fastest: null }]));
     this.shared = ['turn', 'shared'].includes(settings.mode);
     this.next();
   }
@@ -83,7 +81,7 @@ export class Match {
       const answer = this.settings.mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
       return {
         player, answer, engine: this.shared ? null : createRound({ answer, lives, seconds }, { now: this.now }),
-        lives, points: 0, misses: new Set(), hintUsed: false, forfeited: false,
+        lives, points: 0, correct: 0, attempts: 0, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.answer = this.shared ? sharedAnswer : null;
@@ -135,10 +133,13 @@ export class Match {
     } else {
       const key = `${kind}:${answerKey(value)}`;
       if (entry.misses.has(key) || (kind === 'letter' && this.revealed.has(value))) return 'repeat';
+      entry.attempts++;
       const correct = kind === 'word' ? answerKey(value) === answerKey(this.answer) : hidden.includes(value);
       if (correct) {
         const letters = kind === 'word' ? hidden : [value];
         for (const letter of letters) this.revealed.set(letter, 'correct');
+        entry.correct++;
+        if (this.revealed.size && !this.sharedTiles().includes(null)) entry.solvedAt = (this.now() - this.startedAt) / 1000;
         entry.points += letters.length * 100 + (kind === 'word' ? 300 : 0);
       } else {
         entry.misses.add(key);
@@ -183,15 +184,23 @@ export class Match {
 
     const rows = this.entries.map((entry) => {
       const { player, engine, answer, forfeited } = entry;
+      const stats = this.performance.get(player.id);
       if (engine) {
         const state = engine.snapshot();
+        stats.correct += state.correct;
+        stats.attempts += state.attempts;
+        if (state.outcome === 'won') stats.fastest = Math.min(stats.fastest ?? Infinity, state.elapsed);
         const outcome = forfeited && state.outcome === 'playing' ? 'forfeit' : state.outcome;
         return {
           id: player.id, answer, outcome, elapsed: state.elapsed, remainingLives: state.remainingLives,
           accuracy: state.accuracy, points: outcome === 'forfeit' ? 0 : independentScore(state, this.settings),
         };
       }
+      stats.correct += entry.correct;
+      stats.attempts += entry.attempts;
+      if (entry.solvedAt !== null) stats.fastest = Math.min(stats.fastest ?? Infinity, entry.solvedAt);
       return { id: player.id, answer, remainingLives: entry.lives, points: entry.points,
+        accuracy: entry.attempts ? Math.round(100 * entry.correct / entry.attempts) : null,
         outcome: forfeited ? 'forfeit' : entry.lives === 0 ? 'eliminated' : timedOut ? 'timeout' : 'finished' };
     });
     for (const row of rows) this.total.set(row.id, this.total.get(row.id) + row.points);
@@ -207,6 +216,7 @@ export class Match {
       submitted: [...this.words.keys()],
     };
     if (this.report) return { ...base, report: this.report,
+      performance: this.phase === 'final' ? this.performance.get(id) : undefined,
       totals: rank([...this.total].map(([playerId, points]) => ({ id: playerId, points })), true) };
     const state = entry?.engine?.snapshot();
     const spectator = !entry || entry.forfeited || (this.shared && entry.lives === 0);

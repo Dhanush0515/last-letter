@@ -329,3 +329,21 @@ body {
 
 .volume-label input[type="range"] { accent-color: var(--lavender); min-width: 0; max-width: 100%; flex: 1; }
 .volume-label output { min-width: 4ch; text-align: right; }
+
+.guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.guide section, .achievement-list li { background: #111527; padding: 12px; border: 1px solid var(--line); }
+.guide h2, .achievement-list strong { color: var(--lavender); font-size: 15px; margin: 0 0 8px; }
+.guide p { margin: 0; color: #c0c8e0; line-height: 1.55; }
+.record-grid { grid-template-columns: repeat(4, 1fr); }
+.achievement-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.achievement-list li { display: grid; gap: 3px; }
+.achievement-list li.unlocked { border-color: #7aca8d; }
+.achievement-list span, .achievement-list small { color: var(--muted); }
+.achievement-list .unlocked span, .results .achievement-toast, .achievement-toast { color: var(--green); }
+.room-share { display: flex; flex-wrap: wrap; gap: 8px; }
+.copy-fallback:not([hidden]) { flex-basis: 100%; }
+.preference-group label input[type="text"] { min-width: 0; max-width: 100%; }
+@media (max-width: 480px) {
+  .guide, .achievement-list { grid-template-columns: 1fr; }
+  .record-grid { grid-template-columns: repeat(2, 1fr); }
+}

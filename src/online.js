@@ -1,3 +1,5 @@
+import { preferences, updatePreferences } from './preferences.js';
+import { record } from './player-records.js';
 import { playSound } from './audio.js';
 import { CHARACTERS, characterOptions, getCharacter, saveCharacter } from './characters.js';
 import { drawArcade, react } from './art.js';
@@ -24,6 +26,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   let lastScreen;
   let closed = false;
   let warnedDeadline;
+  let matchAwards = 0;
   let changedLives = new Set();
 
   show('<section class="panel" id="online"></section>');
@@ -71,6 +74,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         return message(response.error);
       }
       if (action === 'leave') exit();
+      else if (action === 'resume') message('Reconnected. Your room is restored.');
       else if (response.feedback) {
         if (['correct', 'incorrect', 'hint'].includes(response.feedback)) playSound(response.feedback);
         message(messages[response.feedback] ?? '');
@@ -116,14 +120,15 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   }
 
   function entry() {
+    const profile = preferences();
     return `<h1 class="screen-title" tabindex="-1">${mode === 'duel' ? 'ONLINE 1V1' : 'PARTY ARCADE'}</h1>
       <form id="online-entry">
         <div class="settings">
-          <label>Guest name<input name="name" data-preserve maxlength="20" required autocomplete="nickname"></label>
+          <label>Guest name<input name="name" data-preserve maxlength="20" required autocomplete="nickname" value="${escapeHtml(profile.nickname)}"></label>
           <label>Room code<input name="code" data-preserve maxlength="6" pattern="[A-Za-z]{6}" value="${escapeHtml(invite)}" placeholder="ABCDEF" autocomplete="off"></label>
         </div>
         <fieldset class="avatar-picker"><legend>Choose an avatar</legend>
-          ${AVATARS.map((name, index) => `<label><input type="radio" name="avatar" value="${name}" ${index === 0 ? 'checked' : ''}>${avatar(name)}<span>${name}</span></label>`).join('')}
+          ${AVATARS.map((name) => `<label><input type="radio" name="avatar" value="${name}" ${name === profile.avatar ? 'checked' : ''}>${avatar(name)}<span>${name}</span></label>`).join('')}
         </fieldset>
         <div class="online-buttons"><button class="primary" value="create" formnovalidate>Create room</button>
           <button class="primary" value="join">Join room</button></div>
@@ -134,7 +139,11 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const settings = state.settings;
     const ready = state.players.find(({ id }) => id === state.self).ready;
     return `<h1 class="screen-title" tabindex="-1">ROOM ${state.code}</h1>
-      <button class="text-button" data-online="copy">Copy invitation link</button>
+      <div class="room-share">
+        <button class="online-button" data-online="copy">Copy invitation link</button>
+        <button class="online-button" data-online="code">Copy room code</button>
+        <input class="copy-fallback" aria-label="Invitation to copy" readonly hidden>
+      </div>
       ${cards()}
       <label>Hangman character<select id="room-character">${characterOptions(state.players.find(({ id }) => id === state.self).character)}</select></label>
       <form id="online-settings">
@@ -211,6 +220,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         ${winners.map(({ id }) => playerName(id)).join(', ')}</p>
         <div class="podium">${match.totals.filter(({ rank }) => rank <= 3).map(({ rank, id }) =>
           `<div><strong>${ordinal(rank)}</strong>${avatar(state.players.find((player) => player.id === id)?.avatar)}<span>${playerName(id)}</span></div>`).join('')}</div>` : ''}
+      ${matchAwards && final ? `<p class="achievement-toast">${matchAwards} achievement${matchAwards === 1 ? '' : 's'} unlocked</p>` : ''}
       ${leaderboard(match.report, 'Round leaderboard')}${leaderboard(match.totals, 'Match leaderboard')}
       ${host ? `<div class="online-buttons">${final ? '<button class="primary" data-online="rematch">Rematch</button><button class="primary" data-online="lobby">Return to lobby</button>'
         : '<button class="primary" data-online="next">Next round</button>'}</div>` : '<p>Waiting for the host.</p>'}`;
@@ -263,16 +273,23 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (!button) return;
     const action = button.dataset.online;
     if (action === 'leave') {
+      if (state?.match && state.match.phase !== 'final' && !confirm('Leave this room and abandon the match?')) return;
       if (state && socket.connected) send('leave');
       else exit();
-    } else if (action === 'copy') {
+    } else if (action === 'copy' || action === 'code') {
       const url = new URL(location.pathname, location.origin);
       url.searchParams.set('room', state.code);
       try {
-        await navigator.clipboard.writeText(url.href);
-        message('Invitation copied.');
+        await navigator.clipboard.writeText(action === 'code' ? state.code : url.href);
+        message(action === 'code' ? 'Room code copied.' : 'Invitation copied.');
       } catch {
-        message(url.href);
+        const field = root.querySelector('.copy-fallback');
+        if (!field) return;
+        field.hidden = false;
+        field.value = action === 'code' ? state.code : url.href;
+        field.focus();
+        field.select();
+        message('Copy the selected text to share.');
       }
     } else if (action === 'ready') {
       send(action, { ready: !state.players.find(({ id }) => id === state.self).ready });
@@ -293,6 +310,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const data = new FormData(form);
     if (form.id === 'online-entry') {
       const action = event.submitter?.value ?? 'join';
+      updatePreferences({ nickname: data.get('name').trim(), avatar: data.get('avatar') ?? 'ghost' });
       send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'), character: getCharacter(),
         mode: mode === 'duel' ? 'duel' : 'independent' });
     } else if (form.id === 'online-settings') {
@@ -336,6 +354,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId) feedback = '';
     const previousLives = new Map(state?.match?.progress?.map(({ id, lives }) => [id, lives]));
     changedLives = new Set(next.match?.progress?.filter(({ id, lives }) => lives < previousLives.get(id)).map(({ id }) => id));
+    if (next.match?.matchId !== state?.match?.matchId) matchAwards = 0;
+    if (next.match?.phase === 'final' && next.match.performance) {
+      const standing = next.match.totals.find(({ id }) => id === next.self);
+      matchAwards = Math.max(matchAwards, record({ id: next.match.matchId, mode: next.settings.mode, won: standing.rank === 1,
+        score: standing.points, players: next.players.length, ...next.match.performance }));
+    }
     state = next;
     offset = state.serverTime - Date.now();
     render();

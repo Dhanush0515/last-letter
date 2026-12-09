@@ -82,6 +82,7 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
       hintAvailable: !hintUsed && remainingLives > 1 && outcome === 'playing',
       secondsLeft: seconds ? Math.max(0, Math.ceil((deadline - (endedAt ?? time)) / 1000)) : null,
       elapsed: ((endedAt ?? time) - startedAt) / 1000,
+      attempts, correct,
       accuracy: attempts ? Math.round(correct * 100 / attempts) : null,
       answer: outcome === 'playing' ? null : answer,
     };
