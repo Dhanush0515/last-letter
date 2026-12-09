@@ -1,3 +1,4 @@
+import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { CATEGORIES, DIFFICULTIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
@@ -27,6 +28,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
       if (!player.connected) continue;
       const view = {
         code: room.code, self: player.id, host: room.host, settings: room.settings, players,
+        customPack: room.customPack ? { name: room.customPack.name, count: room.customPack.words.length, mix: room.customPack.mix } : null,
         match: room.match ? { ...room.match.view(player.id), matchId: room.matchId } : null,
         serverTime: now(),
       };
@@ -90,7 +92,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
     requireAction(room.players.length >= 2 && room.players.length <= maximum, 'Set the correct player count for this mode.');
     requireAction(room.players.every((player) => player.connected && player.ready), 'All players must be connected and ready.');
     room.matchId = randomUUID();
-    room.match = new Match(room.settings, room.players, now);
+    room.match = new Match(room.settings, room.players, now, room.customPack);
   }
 
   function lobby(room) {
@@ -176,7 +178,18 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
               {
                 const settings = settingsFrom(room.settings, input.settings);
                 requireAction(settings.mode !== 'duel' || room.players.length <= 2, '1V1 supports two players.');
-                if (JSON.stringify(room.settings) !== JSON.stringify(settings)) {
+                let customPack = room.customPack;
+                if (input.customPack !== undefined) {
+                  if (input.customPack === null) customPack = null;
+                  else {
+                    requireAction(typeof input.customPack.mix === 'boolean', 'Invalid word pack settings.');
+                    const pool = input.customPack.keep === true ? room.customPack : validatePack(input.customPack);
+                    requireAction(pool, 'No room pack to keep.');
+                    customPack = { name: pool.name, words: pool.words, mix: input.customPack.mix };
+                  }
+                }
+                if (JSON.stringify([room.settings, room.customPack]) !== JSON.stringify([settings, customPack])) {
+                  room.customPack = customPack;
                   room.settings = settings;
                   for (const member of room.players) member.ready = false;
                 }

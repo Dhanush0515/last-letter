@@ -1,0 +1,86 @@
+import { escapeHtml, FILE_LIMIT, PACK_LIMIT, getPacks, parsePack, writePacks } from './packs.js';
+
+export function openPacks({ app, show, menu }) {
+  let selected;
+  let draft;
+  const render = () => {
+    const packs = getPacks();
+    const pack = packs.find(({ id }) => id === selected);
+    const current = draft ?? pack;
+    show(`<section class="panel pack-screen">
+      <button class="text-button" data-pack="back">← Main menu</button>
+      <h1 class="screen-title" tabindex="-1">WORD PACKS</h1>
+      <div class="pack-list">${packs.map(({ id, name, words }) =>
+        `<button class="online-button" data-pack="open" data-id="${id}" aria-pressed="${selected === id}">
+          ${escapeHtml(name)} · ${words.length} entries</button>`).join('')}
+        <button class="online-button" data-pack="new">+ New pack</button>
+      </div>
+      <form id="pack-form">
+        <label>Pack name<input name="name" required maxlength="36" value="${escapeHtml(current?.name)}"></label>
+        <label>Entries <small>One per line · 2–${PACK_LIMIT} entries</small>
+          <textarea name="words" required maxlength="${FILE_LIMIT}" rows="8">${escapeHtml(current?.words.join('\n'))}</textarea>
+        </label>
+        <button class="primary" type="submit">SAVE PACK</button>
+      </form>
+      <div class="pack-list">
+        <label class="pack-import">Import JSON or TXT <input type="file" accept=".json,.txt,application/json,text/plain"></label>
+        ${pack ? '<button class="online-button" data-pack="json">Export JSON</button><button class="online-button" data-pack="txt">Export TXT</button><button class="online-button danger" data-pack="delete">Delete pack</button>' : ''}
+      </div><p class="feedback" id="pack-feedback" role="status"></p>
+    </section>`);
+    const root = app.querySelector('.pack-screen');
+    const message = (text) => { root.querySelector('#pack-feedback').textContent = text; };
+    root.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      try {
+        const updated = { ...parsePack(data.get('words'), data.get('name'), false), id: selected ?? crypto.randomUUID() };
+        if (!selected && packs.length >= 30) throw new Error('Delete an existing pack before adding another (limit 30).');
+        writePacks(selected ? packs.map((item) => item.id === selected ? updated : item) : [...packs, updated]);
+        selected = updated.id;
+        draft = undefined;
+        render();
+        app.querySelector('#pack-feedback').textContent = `Saved ${updated.words.length} entries.`;
+      } catch (error) {
+        message(error.message);
+      }
+    });
+    root.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        if (file.size > FILE_LIMIT) throw new Error('Word pack files must be at most 12 KB.');
+        draft = parsePack(await file.text(), file.name.replace(/\.[^.]+$/, '').slice(0, 36), /\.json$/i.test(file.name));
+        if (!root.isConnected) return;
+        selected = undefined;
+        render();
+        app.querySelector('#pack-feedback').textContent = 'Imported into the editor. Save to add this pack.';
+      } catch (error) {
+        message(error.message);
+      }
+    });
+    root.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-pack]');
+      if (!button) return;
+      const { pack: action, id } = button.dataset;
+      if (action === 'back') menu();
+      else if (action === 'open' || action === 'new') {
+        selected = id;
+        draft = undefined;
+        render();
+      } else if (action === 'delete' && confirm(`Delete "${pack.name}"?`)) {
+        writePacks(packs.filter((item) => item.id !== selected));
+        selected = undefined;
+        render();
+      } else if (action === 'json' || action === 'txt') {
+        const { name, words } = pack;
+        const value = action === 'json' ? JSON.stringify({ name, words }, null, 2) : words.join('\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([value], { type: action === 'json' ? 'application/json' : 'text/plain' }));
+        link.download = `${name.replace(/[^a-z0-9 _-]/gi, '') || 'word-pack'}.${action}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+    });
+  };
+  render();
+}

@@ -241,3 +241,28 @@ test('independent score caps at 1000 and uses a 90-second untimed speed window',
   assert.equal(independentScore({ ...stats, elapsed: 45 }, { lives: 6, seconds: 0 }), 925);
   assert.equal(independentScore({ ...stats, elapsed: 90 }, { lives: 6, seconds: 0 }), 850);
 });
+
+test('only hosts upload valid room word packs and clients see metadata until results', async (t) => {
+  const { room, setup, advance } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  const customPack = { name: 'Arcade pack', words: ['Purple Quasar', 'Vivid Galaxy'], mix: false };
+  await guest.reject('settings', { settings: {}, customPack }, /host/i);
+  await host.reject('settings', { settings: {}, customPack: { ...customPack, words: Array(81).fill('Excess') } }, /2–80/);
+  await host.reject('settings', { settings: {}, customPack: { ...customPack, words: ['Repeat', 'Re-peat'] } }, /duplicates/);
+  await host.ok('settings', { settings: {}, customPack });
+  await guest.until(({ customPack: info }) => info?.count === 2);
+  await setup(players, { rounds: 3, seconds: 30 });
+  for (const player of players) {
+    assert.deepEqual(player.state.customPack, { name: 'Arcade pack', count: 2, mix: false });
+    for (const secret of customPack.words) assert(!JSON.stringify(player.state).includes(secret));
+  }
+  advance(30_000);
+  const first = await host.until(({ match }) => match.phase === 'results');
+  assert(customPack.words.includes(first.match.report[0].answer));
+  await host.ok('next');
+  await host.until(({ match }) => match.phase === 'play');
+  advance(30_000);
+  const second = await host.until(({ match }) => match.phase === 'results');
+  assert.notEqual(second.match.report[0].answer, first.match.report[0].answer);
+});

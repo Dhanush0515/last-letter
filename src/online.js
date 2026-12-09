@@ -1,3 +1,4 @@
+import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { io } from 'socket.io-client';
 import { CATEGORIES, DIFFICULTIES } from './words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
@@ -5,8 +6,6 @@ import { avatar } from './avatars.js';
 
 const SESSION = 'last-letter-session';
 const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const options = (values, selected, label = (value) => value) => values.map((value) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
 const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One life lost.',
@@ -133,7 +132,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
           <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
+          ${host ? `<label>Custom word pack<select name="pack">
+            <option value="">Built-in only</option>
+            ${state.customPack ? `<option value="current" selected>Current: ${escapeHtml(state.customPack.name)} (${state.customPack.count})</option>` : ''}
+            ${packOptions()}
+          </select></label>
+          <label>Mix with built-in category<select name="mix">${options(['no', 'yes'], state.customPack?.mix ? 'yes' : 'no')}</select></label>` : ''}
         </fieldset>
+        ${!host && state.customPack ? `<p>Custom pack: ${escapeHtml(state.customPack.name)} · ${state.customPack.count} entries${state.customPack.mix ? ' + built-in category' : ''}</p>` : ''}
         ${host ? '<button class="online-button" type="submit">Save settings</button>' : ''}
       </form>
       <div class="online-buttons">
@@ -254,7 +260,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const settings = Object.fromEntries(data);
       for (const key of ['lives', 'seconds', 'rounds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
-      send('settings', { settings });
+      const { pack, mix } = settings;
+      delete settings.pack;
+      delete settings.mix;
+      const localPack = getPacks().find(({ id }) => id === pack);
+      const update = pack === 'current' ? { keep: true } : localPack ? { name: localPack.name, words: localPack.words } : null;
+      send('settings', { settings, customPack: update && { ...update, mix: mix === 'yes' } });
     } else if (form.id === 'online-secret') {
       send('word', { value: data.get('value') });
     } else if (form.id === 'online-guess') {
@@ -280,7 +291,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   });
   socket.on('connect_error', () => message('Connecting to the arcade…'));
   socket.on('room:state', (next) => {
-    if (next.host !== state?.host || JSON.stringify(next.settings) !== JSON.stringify(state?.settings)) lastScreen = null;
+    if (next.host !== state?.host || JSON.stringify([next.settings, next.customPack]) !== JSON.stringify([state?.settings, state?.customPack])) lastScreen = null;
     if (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId) feedback = '';
     const previousLives = new Map(state?.match?.progress?.map(({ id, lives }) => [id, lives]));
     changedLives = new Set(next.match?.progress?.filter(({ id, lives }) => lives < previousLives.get(id)).map(({ id }) => id));

@@ -239,3 +239,9 @@ dd { margin: 7px 0 0; color: var(--lavender); font-weight: bold; }
   .online-mode .mode-icon { width: 24px; height: 24px; flex-basis: 24px; }
   .online-mode small { margin-left: 0; }
 }
+
+.pack-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0; }
+#pack-form, #pack-form label { display: grid; gap: 8px; }
+#pack-form textarea { width: 100%; color: inherit; font: inherit; background: #0e1324; border: 1px solid var(--line); padding: 12px; }
+.pack-import { display: grid; gap: 4px; min-width: 0; }
+.pack-import input { width: 100%; }

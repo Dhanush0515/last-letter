@@ -1,7 +1,10 @@
+import { answerKey } from './word-format.js';
+import { openPacks } from './pack-screen.js';
+import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { openOnline } from './online.js';
 import './style.css';
 import { ALPHABET, createRound } from './round.js';
-import { CATEGORIES, DIFFICULTIES, pickWord } from './words.js';
+import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
 import { drawArcade } from './art.js';
 
 const app = document.querySelector('#app');
@@ -42,6 +45,7 @@ function menu() {
         <button class="mode online-mode" data-action="duel"><span class="mode-icon" aria-hidden="true">×</span><strong>1V1</strong><small>ONLINE</small></button>
         <button class="mode online-mode" data-action="party"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>2–6 PLAYERS</small></button>
       </div>
+      <button class="text-button" data-action="packs">Word packs</button>
     </section>`);
   drawArcade(app.querySelector('canvas'));
 }
@@ -61,6 +65,8 @@ function configure() {
           <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
+          <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
+          <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
         </div>
         <button class="primary" type="submit">START ROUND <span aria-hidden="true">▶</span></button>
       </form>
@@ -68,12 +74,15 @@ function configure() {
 }
 
 function start() {
-  previous = pickWord(settings.category, settings.difficulty, previous);
+  const pack = getPacks().find(({ id }) => id === settings.pack);
+  const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
+  const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
+  previous = pickFrom(pool, previous);
   round = createRound({ ...settings, answer: previous });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>
-      <h1 class="screen-title" tabindex="-1">${settings.category.toUpperCase()}</h1>
+      <h1 class="screen-title" tabindex="-1">${escapeHtml((pack && !settings.mix ? pack.name : settings.category).toUpperCase())}</h1>
       <div class="hud">
         <span>${settings.difficulty.toUpperCase()}</span>
         <span id="lives"></span><span id="timer"></span>
@@ -179,6 +188,7 @@ app.addEventListener('click', (event) => {
   if (!button) return;
   const { action, letter } = button.dataset;
   if (letter) guess('letter', letter);
+  if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
   if (action === 'duel' || action === 'party') openOnline({ app, show, menu, mode: action });
   if (action === 'menu') menu();
@@ -192,6 +202,8 @@ app.addEventListener('submit', (event) => {
   if (event.target.id === 'setup') {
     Object.assign(settings, {
       category: data.get('category'),
+      pack: data.get('pack'),
+      mix: data.has('mix'),
       difficulty: data.get('difficulty'),
       lives: Number(data.get('lives')),
       seconds: Number(data.get('seconds')),

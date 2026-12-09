@@ -61,3 +61,9 @@ Use one service instance. Rooms and session identifiers are in memory and are lo
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).
 
 The dictionary combines curated themed lists and selected Princeton WordNet headwords. Difficulty considers familiarity, spelling patterns, and uncommon letters. See the [WordNet license](public/licenses/WORDNET.txt).
+
+## Custom word packs
+
+Open **Word packs** from the main menu to create, edit, rename, delete, import, or export personal packs. TXT files use one answer per line. JSON accepts an array of answers or an object with `name` and `words`. Packs contain 2–80 distinct entries of up to 60 characters. Imports are limited to 12 KB.
+
+Select a pack in solo setup or as a private room host. A pack can replace the built-in category or mix with the configured difficulty. Custom entries are available at all difficulties. A room retains its server-side copy through host migration. Guests receive the pack name and count, with answers revealed only in the round results.

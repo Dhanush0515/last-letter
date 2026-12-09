@@ -1,6 +1,6 @@
 import { answerKey, formatWord } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
-import { pickWord } from '../src/words.js';
+import { DIFFICULTIES, WORD_PACKS, pickFrom } from '../src/words.js';
 
 export const GRACE = 90_000;
 const TURN_TIME = 15_000;
@@ -30,8 +30,11 @@ function rank(rows, shared) {
 }
 
 export class Match {
-  constructor(settings, players, now = Date.now) {
+  constructor(settings, players, now = Date.now, customPack) {
     this.settings = { ...settings };
+    const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
+    const words = customPack ? [...(customPack.mix ? builtIn : []), ...customPack.words] : builtIn;
+    this.pool = [...new Map(words.map((word) => [answerKey(word), word])).values()];
     this.players = players;
     this.now = now;
     this.number = 0;
@@ -67,8 +70,8 @@ export class Match {
   }
 
   begin() {
-    const { category, difficulty, source, lives, seconds } = this.settings;
-    const fallback = pickWord(category, difficulty, this.previous);
+    const { source, lives, seconds } = this.settings;
+    const fallback = pickFrom(this.pool, this.previous);
     this.previous = fallback;
     const sharedAnswer = this.words.get(this.setter) ?? fallback;
     this.spectator = source === 'players' && this.setter !== null && this.words.has(this.setter) ? this.setter : null;

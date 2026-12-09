@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 export async function createArcade({ dev = false, roomOptions } = {}) {
   const app = express();
   const http = createServer(app);
-  const io = new Server(http, { maxHttpBufferSize: 8192 });
+  const io = new Server(http, { maxHttpBufferSize: 16384 });
   const stopRooms = registerRooms(io, roomOptions);
   app.disable('x-powered-by');
   app.get('/health', (_request, response) => response.json({ ok: true }));
