@@ -27,7 +27,7 @@ function settingsFrom(current, input) {
   return { mode, category, difficulty, lives, seconds, rounds, source, hints };
 }
 
-export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0 } = {}) {
+export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
   const rooms = new Map();
   const sessions = new Map();
   const addressLimits = addressBudgets();
@@ -291,6 +291,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
         maintain(room);
         if (!room.closed && room.dirty) publish(room);
       } catch (error) {
+        if (!(error instanceof ActionError)) onInternalError();
         invalid.take(time);
         ack({ ok: false, error: error instanceof ActionError ? error.message : 'Unable to process that action.' });
       }

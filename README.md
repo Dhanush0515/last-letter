@@ -1,6 +1,6 @@
 # Last Letter
 
-Last Letter v0.6 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter v0.9 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
 ## Local development
 
@@ -24,14 +24,14 @@ You can use one hint per round while you have at least two lives. It reveals a r
 
 ## Online rooms
 
-Choose a guest name and pixel avatar. Create a room or join using an invitation link or six-letter code. Rooms are unlisted; anyone with the code can join the lobby until it fills or the match starts. The host configures the mode, word pack, difficulty, lives, timer, 1/3/5/10 rounds, word source, and hints. Saving changed settings resets readiness. All players must be connected and ready to start. The host can remove players in the lobby and advance or replay a completed round or match. Players who disconnect can resume in the same browser tab for 90 seconds. When the host disconnects, the first connected player takes over.
+Choose a guest name and pixel avatar. Create a room or join using an invitation link or six-letter code. Rooms are unlisted; anyone with the code can join the lobby until it fills or the match starts. The host configures the mode, word pack, difficulty, lives, timer, 1/3/5/10 rounds, word source, and hints. Saving changed settings resets readiness. All players must be connected and ready to start. The host can remove players in the lobby and advance or replay a completed round or match. Players who disconnect can resume in the same browser tab for 90 seconds. Refresh or a browser-created duplicate tab uses the current tab session when available. A successful connection transfer revokes the prior credential. When the host disconnects, the first connected player takes over.
 
 - **1v1** gives both players independent boards. With computer words both solve the same word. With player words each person submits the other's word.
 - **Independent race** gives two to six players the same secret and separate boards. Other players see progress counts and lives without seeing guesses or letters.
 - **Turn-based** gives players one shared board. A valid action advances the turn. A connected player has 15 seconds to act before losing a life and passing the turn. Disconnected and eliminated players are skipped.
 - **Shared-board race** lets eligible players guess simultaneously on one board. The server credits the first accepted reveal.
 
-In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hints are optional, cost one life, and are available once per player per round while they have at least two lives. In the shared modes, everyone sees the hint and it awards no points. The server reveals answers in the round results only.
+In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hints are optional, cost one life, and are available once per player per round while they have at least two lives. In the shared modes, everyone sees the hint and it awards no points. The server reveals answers in the round results only. Online rounds with the timer off have a 15-minute safety deadline.
 
 ## Scoring
 
@@ -48,7 +48,9 @@ Independent round standings put finishers first, then sort by points and faster 
 
 ## Deployment
 
-The repository includes a Blueprint for one free Render Web Service. It installs build dependencies, builds Vite, and runs the Node server on Render's assigned port. No secrets, external APIs, or database are required.
+The Blueprint defines one free Render Web Service. The build command installs locked dependencies and builds Vite. The start command runs `node server/index.js` directly so Render can signal the server for graceful shutdown. The server requires a production build and listens on Render's assigned `PORT`. `/health` returns a JSON health response. Startup and shutdown logs contain event names, safe status fields, and no player data or invitations.
+
+The Socket.IO endpoint accepts its same origin, Render's `RENDER_EXTERNAL_URL`, and exact origins listed in optional comma-separated `ARCADE_ORIGINS`. Add custom HTTPS domains there when using a reverse proxy. Address limits use the socket peer by default. If your trusted ingress overwrites or reliably appends the client-address chain, set `TRUST_PROXY_HOPS` to the verified number of proxy hops and keep the service behind that ingress. Without that setting, clients behind a shared proxy or NAT share room-creation and join budgets.
 
 Use one service instance. Rooms and session identifiers are in memory and are lost on process restart or service spin-down. Empty rooms expire after the reconnect window and inactive rooms after 30 minutes. Free Render services may sleep and take time to wake.
 
@@ -79,3 +81,5 @@ Player Records tracks finished solo rounds and online matches, including wins, l
 ## Release checks
 
 Run `npm test` for solo regressions, room lifecycle, all four online modes, secret-answer handling, word-pack validation, character synchronization, and local record calculations. Run `npm run build` and `npm start` to exercise the same static bundle and Node entry point used by Render. With that process running, `curl -fsS http://127.0.0.1:3000/health` should return `{"ok":true}`.
+
+Run `npm run test:load` for eight concurrent rooms and 48 WebSocket clients on an ephemeral loopback port. See the [release checklist](RELEASE_CHECKLIST.md) and [changelog](CHANGELOG.md).

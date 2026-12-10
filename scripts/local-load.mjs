@@ -14,12 +14,12 @@ if (process.argv[2] === '--worker') {
     views++;
     return view.apply(this, args);
   };
-  const { http, io } = await createArcade();
+  const { http, close } = await createArcade();
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
   process.send({ port: http.address().port });
   process.on('message', (message) => {
-    if (message === 'stop') void io.close().then(() => process.disconnect());
+    if (message === 'stop') void close().then(() => process.disconnect());
     if (message === 'measure') process.send({ memory: process.memoryUsage(), cpu: process.cpuUsage(), views });
   });
 } else {
@@ -42,7 +42,7 @@ if (process.argv[2] === '--worker') {
       client.state = state;
       events++;
     });
-    await once(socket, "connect", { signal: AbortSignal.timeout(3000) });
+    await once(socket, 'connect', { signal: AbortSignal.timeout(3000) });
     await action(client, host ? 'join' : 'create', {
       code: host?.state.code, name: `Player ${index}`, avatar: 'ghost', mode: 'shared',
     });
