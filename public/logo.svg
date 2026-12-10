@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <title>Last Letter arcade tile</title>
+  <path fill="#746196" d="M4 0h24v4h4v24h-4v4H4v-4H0V4h4z"/>
+  <path fill="#16152b" d="M5 2h22v3h3v22h-3v3H5v-3H2V5h3z"/>
+  <path fill="#69503c" d="M10 9h5v14h11v5H10z"/>
+  <path fill="#ffdb65" d="M8 7h5v14h11v5H8z"/>
+  <path fill="#fff0a5" d="M8 7h5v2H8zm5 14h11v2H13z"/>
+  <path fill="#b89ae9" d="M22 6h2v2h2v2h-2v2h-2v-2h-2V8h2z"/>
+  <path fill="#8be3a6" d="M24 15h2v2h-2z"/>
+</svg>
