@@ -1,5 +1,5 @@
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
-import { clueFor, DEFAULT_CLUE_SETTINGS, secondaryClue } from './clues.js';
+import { DEFAULT_CLUE_SETTINGS } from './clue-options.js';
 import { localId, readStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openPrivacy, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
@@ -123,7 +123,22 @@ function configure() {
     </section>`);
 }
 
-function start() {
+async function start() {
+  const screen = app.firstElementChild;
+  let clueLibrary;
+  try {
+    clueLibrary = await import('./clues.js');
+  } catch {
+    if (screen?.isConnected) {
+      const error = document.createElement('p');
+      error.setAttribute('role', 'alert');
+      error.textContent = 'The solo clue library could not load. Try starting again.';
+      screen.append(error);
+    }
+    return;
+  }
+  if (!screen?.isConnected) return;
+  const { clueFor, secondaryClue } = clueLibrary;
   const pack = getPacks().find(({ id }) => id === settings.pack);
   const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
   const customWords = packEntries(pack, settings.difficulty);

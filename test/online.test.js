@@ -513,7 +513,7 @@ for (const mode of ['duel', 'independent', 'turn', 'shared']) {
     assert.deepEqual(reading.clue, guest.state.match.clue);
     assert.equal(reading.clue.category, 'General English');
     if (clueMode === 'category') assert.equal(reading.clue.riddle, null);
-    else assert.equal(typeof reading.clue.riddle, 'string');
+    else assert(reading.clue.riddle || reading.clue.missingRiddle);
     assert.equal(reading.canGuess, false);
     assert.equal(reading.hint, false);
     assert(!Object.hasOwn(reading, 'tiles'));
@@ -621,7 +621,7 @@ test('legacy custom entries use category-only and keep the letter hint available
   const [host, guest] = await room('duel');
   await host.ok('settings', { settings: {}, customPack: { name: 'Old pack', words: ['Apple', 'Lantern'], mix: false } });
   await setup([host, guest], { clueMode: 'riddle' });
-  assert.deepEqual(guest.state.match.clue, { category: 'Old pack', riddle: null });
+  assert.deepEqual(guest.state.match.clue, { category: 'Old pack', riddle: null, missingRiddle: true });
   assert.equal(guest.state.match.extraClueAvailable, false);
   assert.equal((await guest.ok('guess', { kind: 'hint', value: 'clue' })).feedback, 'unavailable');
   assert.equal((await guest.ok('guess', { kind: 'hint', value: 'letter' })).feedback, 'hint');

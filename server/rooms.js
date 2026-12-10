@@ -1,4 +1,4 @@
-import { CLUE_MODES, DEFAULT_CLUE_SETTINGS, READING_SECONDS } from '../src/clues.js';
+import { CLUE_MODES, DEFAULT_CLUE_SETTINGS, READING_SECONDS } from '../src/clue-options.js';
 import { addressBudgets, clientAddress, windowBudget } from './limits.js';
 import { validCharacter } from '../src/characters.js';
 import { validatePack } from '../src/packs.js';

@@ -40,7 +40,7 @@ export function validateEntry(input, { requireRiddle = false, maxAnswerLength = 
     entry[field] = text;
   }
   if (source.difficulty !== undefined && source.difficulty !== '') {
-    if (!DIFFICULTIES.includes(source.difficulty)) throw new Error('Choose Easy, Medium, Hard or Nightmare.');
+    if (!DIFFICULTIES.includes(source.difficulty)) throw new Error('Choose a difficulty: Easy, Medium, Hard or Nightmare.');
     entry.difficulty = source.difficulty;
   }
   if (requireRiddle && (!entry.category || !entry.riddle)) throw new Error('Enter a category and a starting riddle.');

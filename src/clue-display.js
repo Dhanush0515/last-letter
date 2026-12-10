@@ -1,4 +1,4 @@
-import { CLUE_MODES, READING_SECONDS } from './clues.js';
+import { CLUE_MODES, READING_SECONDS } from './clue-options.js';
 import { escapeHtml } from './packs.js';
 
 export function clueSettings({ readingSeconds, clueMode }) {
@@ -8,8 +8,9 @@ export function clueSettings({ readingSeconds, clueMode }) {
     `<option value="${id}" ${id === clueMode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
 }
 
-export function clueDisplay({ category, riddle } = {}, reading = false) {
+export function clueDisplay({ category, riddle, missingRiddle } = {}, reading = false) {
   return `${category ? `<p class="clue-category">Category <strong>${escapeHtml(category)}</strong></p>` : ''}
+    ${missingRiddle && reading ? '<p>No written riddle is available for this entry.</p>' : ''}
     ${!riddle ? '' : reading ? `<p class="reading-riddle">${escapeHtml(riddle)}</p>` :
     `<div class="riddle-reveal">
       <button type="button" id="starting-riddle" aria-label="Show starting riddle"

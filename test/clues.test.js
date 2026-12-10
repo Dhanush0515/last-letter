@@ -3,15 +3,13 @@ import { test } from 'node:test';
 import { bindRiddle, clueDisplay } from '../src/clue-display.js';
 import { clueFor } from '../src/clues.js';
 
-test('clue modes omit undisplayed content and unknown answers get a spelling riddle', () => {
+test('clue modes omit undisplayed content and unwritten answers use category-only', () => {
   const answer = 'Secret Phrase';
   const hidden = clueFor(answer, 'General English', 'category');
   assert.deepEqual(hidden, { category: 'General English', riddle: null });
   assert.doesNotMatch(clueDisplay(hidden, true), /reading-riddle/);
   const clue = clueFor(answer, 'General English', 'riddle');
-  assert.equal(clue.category, null);
-  assert.match(clue.riddle, /6–6/);
-  assert(!clue.riddle.includes(answer.toLowerCase()));
+  assert.deepEqual(clue, { category: 'General English', riddle: null, missingRiddle: true });
 });
 
 class RevealControl extends EventTarget {
