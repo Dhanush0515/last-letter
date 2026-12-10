@@ -7,3 +7,8 @@
 - Phase 5 (v0.5) complete. Original synthesized sound effects and optional background loop, with persistent volume controls and gesture-based audio startup.
 - Phase 6 (v0.6) complete. Help, persistent guest settings, local records and 15 achievements, copy controls, reconnect feedback, and abandon confirmation.
 - Phase 7 complete. Clean install, 22 passing Node tests, production build, local Render health endpoint, and Chromium checks at 320 px and 1280 px. No merge or deployment.
+
+## v0.9 release candidate
+
+- Phase 1 — Verified GitHub: draft PR #3 is open and `main` ends at v0.3 merge `2185dc9`. The RC branch was created from `main` and advanced locally to the v0.6 checkpoint `f2e0ac7`. Baseline: 22 tests passed, Vite build 109.82 kB JS (42.92 kB gzip), 15.82 kB CSS (4.55 kB gzip).
+- Priorities: high — transitive WebSocket DoS advisory, reusable reconnect credential and missing browser origin policy; medium — connection/room abuse limits, room lifecycle and hostile/corrupt input, repeated server state work; low — responsive and accessibility defects and dictionary inconsistencies.
