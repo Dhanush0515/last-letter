@@ -94,7 +94,7 @@ There are no player accounts, advertising integrations, or built-in analytics. A
 
 ## Known limitations and future ideas
 
-- Rooms are process-local and don't survive restarts or free-tier spin-down. Commit verification should use one Render instance. Free services may take time to wake.
+- Rooms are process-local and don't survive restarts or free-tier spin-down. Run a single instance so every player in a room reaches the same process. Free services may take time to wake.
 - Statistics and packs don't sync between browsers. Packs can be backed up through TXT or JSON export. Clearing the site's browser data removes local records and preferences.
 - Mobile browser and screen-reader behavior varies. See the [release checklist](RELEASE_CHECKLIST.md) for manual coverage still pending.
 - Possible follow-ups include additional locale-specific dictionaries and keyboard layouts, better invite-link handling on mobile, and expanded assistive-technology testing.

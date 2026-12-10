@@ -23,3 +23,9 @@
 - Final bundle (kB, Vite): initial JS 55.69 / 26.23 gzip, online JS 57.98 / 19.23 gzip, CSS 16.05 / 4.59 gzip, font 12.51. The baseline initial JS was 109.82 / 42.92 gzip.
 - Final loopback run: 8 rooms, 48 WebSocket clients, 240 guess acknowledgements; p50 5.73 ms, p95 16.05 ms. Server RSS 58.6 MiB at startup and 70.6 MiB at completion. Five idle seconds built 0 views and sent 0 room-state events. This short run measures local behavior only.
 - Release gates: confirm hosted CI, then verify a Render staging match and a manual physical-device/screen-reader pass before tagging v1.0.
+
+## v1.0.0
+
+- Verified that draft PR #4 pointed to RC commit `157a45d`. Reused its branch and review thread.
+- Added original pixel art and deployment-aware social metadata, set the version to 1.0.0, and finalized controls, privacy, Render and rollback documentation.
+- Local validation passed: 38 tests, 2,102 unchanged dictionary entries, production build, npm audit, asset delivery, health, configured WebSocket origins, and Chromium solo and multiplayer smoke checks at 320–1920 px. The Render staging, physical mobile, and screen-reader checks remain open.

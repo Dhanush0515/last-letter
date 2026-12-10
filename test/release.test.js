@@ -20,3 +20,15 @@ test('shutdown closes live sockets and the HTTP listener and can be called twice
     await close();
   }
 });
+
+test('social metadata uses a configured canonical root and absolute preview URLs', async () => {
+  const { shareableIndex } = await import('../server/public-page.js');
+  const { fileURLToPath } = await import('node:url');
+  const index = fileURLToPath(new URL('../index.html', import.meta.url));
+  const rendered = await shareableIndex(index, 'https://arcade.example');
+  assert.match(rendered, /rel="canonical" href="https:\/\/arcade\.example\//);
+  assert.match(rendered, /property="og:url" content="https:\/\/arcade\.example\//);
+  assert.equal(rendered.split('content="https://arcade.example/social-preview.png"').length - 1, 2);
+  await assert.rejects(shareableIndex(index, 'https://arcade.example/?room=ABCDEF'), /invalid public site url/i);
+  await assert.rejects(shareableIndex(index, 'file:///'), /invalid public site url/i);
+});

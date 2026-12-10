@@ -4,9 +4,9 @@
 
 - [x] Verify the branch contains RC commit `157a45d` and use the existing release PR.
 - [x] Confirm package, lockfile, and visible version match at 1.0.0.
-- [ ] Confirm the test suite, dictionary checks, production build, and npm audit pass.
-- [ ] Confirm local production health, metadata, assets, and solo and multiplayer smoke tests pass.
-- [ ] Confirm GitHub Actions passes on the release head.
+- [x] Confirm the test suite, dictionary checks, production build, and npm audit pass.
+- [x] Confirm local production health, metadata, assets, and solo and multiplayer smoke tests pass.
+- Track Node 22 and 24 builds in [the release PR checks](https://github.com/Dhanush0515/last-letter/pull/4/checks).
 
 ## Manual release checks
 
