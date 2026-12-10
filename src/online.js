@@ -1,12 +1,16 @@
+import { readStored, writeStored, SESSION_KEY } from './browser-storage.js';
+import { preferences, updatePreferences } from './preferences.js';
+import { record } from './player-records.js';
+import { playSound } from './audio.js';
+import { CHARACTERS, characterOptions, getCharacter, saveCharacter } from './characters.js';
+import { drawArcade, react } from './art.js';
+import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { io } from 'socket.io-client';
 import { CATEGORIES, DIFFICULTIES } from './words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
 
-const SESSION = 'last-letter-session';
 const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const options = (values, selected, label = (value) => value) => values.map((value) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
 const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One life lost.',
@@ -16,11 +20,15 @@ const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One l
 export function openOnline({ app, show, menu, mode, invite = '' }) {
   const socket = io({ autoConnect: false });
   let state;
+  let sequence = 0;
   let offset = 0;
   let feedback = '';
-  let pending = false;
+  let pending;
   let lastScreen;
   let closed = false;
+  let warnedDeadline;
+  let justResumed = false;
+  let matchAwards = 0;
   let changedLives = new Set();
 
   show('<section class="panel" id="online"></section>');
@@ -28,8 +36,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function clock() {
     for (const node of root.querySelectorAll('[data-deadline]')) {
-      const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - Date.now() - offset) / 1000));
-      node.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - performance.now() - offset) / 1000));
+      node.classList.toggle('danger', seconds <= 10);
+      if (node.hasAttribute('data-round-clock') && seconds > 0 && seconds <= 10 && warnedDeadline !== node.dataset.deadline) {
+        warnedDeadline = node.dataset.deadline;
+        playSound('countdown');
+      }
+      const display = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      if (node.textContent !== display) node.textContent = display;
     }
   }
 
@@ -41,36 +55,51 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function send(action, payload = {}) {
     if (!socket.connected) {
+      if (!state) socket.connect();
       message('Connecting to the arcade. Try again in a moment.');
       return;
     }
     if (pending) return;
-    pending = true;
+    const request = Symbol(action);
+    pending = request;
     socket.timeout(5000).emit('room:action', {
-      action, matchId: state?.match?.matchId, roundId: state?.match?.roundId,
+      action, sequence: ++sequence, lobbyId: state?.lobbyId, matchId: state?.match?.matchId, roundId: state?.match?.roundId,
       turnVersion: state?.match?.turnVersion, ...payload,
     }, (error, response) => {
-      pending = false;
-      if (closed) return;
+      if (closed || pending !== request) return;
+      pending = undefined;
       if (error) return message('The server did not respond. Try again.');
-      if (response.token) sessionStorage.setItem(SESSION, response.token);
+      if (response.token) writeStored(SESSION_KEY, response.token, 'sessionStorage');
       if (!response.ok) {
         if (action === 'resume') {
-          sessionStorage.removeItem(SESSION);
+          writeStored(SESSION_KEY, null, 'sessionStorage');
           state = null;
           render();
         }
         return message(response.error);
       }
       if (action === 'leave') exit();
-      else if (response.feedback) message(messages[response.feedback] ?? '');
+      else if (action === 'resume') {
+        justResumed = true;
+        message('Reconnected. Your room is restored.');
+      }
+      else if (response.feedback) {
+        if (['correct', 'incorrect', 'hint'].includes(response.feedback)) playSound(response.feedback);
+        message(messages[response.feedback] ?? '');
+        const status = root.querySelector('#online-feedback');
+        if (status) status.dataset.feedback = response.feedback;
+        const activeRound = state?.match?.roundId;
+        requestAnimationFrame(() => {
+          if (state?.match?.phase === 'play' && state.match.roundId === activeRound) react(root.querySelector('.online-stage canvas'), response.feedback);
+        });
+      }
       else message('');
     });
   }
 
   function exit() {
     closed = true;
-    sessionStorage.removeItem(SESSION);
+    writeStored(SESSION_KEY, null, 'sessionStorage');
     if (invite) history.replaceState(null, '', location.pathname);
     clearInterval(timer);
     document.removeEventListener('keydown', onKey);
@@ -91,8 +120,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         progress && `${progress.outcome === 'playing' ? '' : `${progress.outcome} · `}♥ ${progress.lives}`,
         progress?.revealed !== undefined && `${progress.revealed} found`,
         progress && progress.points > 0 && `${progress.points} pts`,
+        !match && player.character && CHARACTERS[player.character]?.name,
       ].filter(Boolean).join(' · ');
-      return `<li class="player-card ${match?.turn === player.id ? 'acting' : ''} ${changedLives.has(player.id) ? 'life-lost' : ''}">
+      return `<li class="player-card ${progress?.lives === 1 ? 'last-life' : ''} ${match?.turn === player.id ? 'acting' : ''} ${changedLives.has(player.id) ? 'life-lost' : ''}">
         ${avatar(player.avatar)}<div><strong>${escapeHtml(player.name)}</strong><small>${labels}</small></div>
         ${!match && state.self === state.host && player.id !== state.self ?
           `<button type="button" data-online="kick" data-player="${player.id}" aria-label="Remove ${escapeHtml(player.name)}">×</button>` : ''}
@@ -101,14 +131,15 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   }
 
   function entry() {
+    const profile = preferences();
     return `<h1 class="screen-title" tabindex="-1">${mode === 'duel' ? 'ONLINE 1V1' : 'PARTY ARCADE'}</h1>
       <form id="online-entry">
         <div class="settings">
-          <label>Guest name<input name="name" data-preserve maxlength="20" required autocomplete="nickname"></label>
+          <label>Guest name<input name="name" data-preserve maxlength="20" required autocomplete="nickname" value="${escapeHtml(profile.nickname)}"></label>
           <label>Room code<input name="code" data-preserve maxlength="6" pattern="[A-Za-z]{6}" value="${escapeHtml(invite)}" placeholder="ABCDEF" autocomplete="off"></label>
         </div>
         <fieldset class="avatar-picker"><legend>Choose an avatar</legend>
-          ${AVATARS.map((name, index) => `<label><input type="radio" name="avatar" value="${name}" ${index === 0 ? 'checked' : ''}>${avatar(name)}<span>${name}</span></label>`).join('')}
+          ${AVATARS.map((name) => `<label><input type="radio" name="avatar" value="${name}" ${name === profile.avatar ? 'checked' : ''}>${avatar(name)}<span>${name}</span></label>`).join('')}
         </fieldset>
         <div class="online-buttons"><button class="primary" value="create" formnovalidate>Create room</button>
           <button class="primary" value="join">Join room</button></div>
@@ -119,8 +150,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const settings = state.settings;
     const ready = state.players.find(({ id }) => id === state.self).ready;
     return `<h1 class="screen-title" tabindex="-1">ROOM ${state.code}</h1>
-      <button class="text-button" data-online="copy">Copy invitation link</button>
+      <div class="room-share">
+        <button class="online-button" data-online="copy">Copy invitation link</button>
+        <button class="online-button" data-online="code">Copy room code</button>
+        <input class="copy-fallback" aria-label="Invitation to copy" readonly hidden>
+      </div>
       ${cards()}
+      <label>Hangman character<select id="room-character">${characterOptions(state.players.find(({ id }) => id === state.self).character)}</select></label>
       <form id="online-settings">
         <fieldset class="settings" ${host ? '' : 'disabled'}>
           <legend>Match settings</legend>
@@ -133,8 +169,15 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
           <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
+          ${host ? `<label>Custom word pack<select name="pack">
+            <option value="">Built-in only</option>
+            ${state.customPack ? `<option value="current" selected>Current: ${escapeHtml(state.customPack.name)} (${state.customPack.count})</option>` : ''}
+            ${packOptions()}
+          </select></label>
+          <label>Mix with built-in category<select name="mix">${options(['no', 'yes'], state.customPack?.mix ? 'yes' : 'no')}</select></label>` : ''}
         </fieldset>
-        ${host ? '<button class="online-button" type="submit">Save settings</button>' : ''}
+        ${!host && state.customPack ? `<p>Custom pack: ${escapeHtml(state.customPack.name)} · ${state.customPack.count} entries${state.customPack.mix ? ' + built-in category' : ''}</p>` : ''}
+        ${host ? '<button class="online-button" id="save-room-settings" type="submit">Save settings</button>' : ''}
       </form>
       <div class="online-buttons">
         <button class="primary" data-online="ready">${ready ? 'Unready' : 'Ready'}</button>
@@ -158,18 +201,19 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     return `${heading}${cards(match)}
       <div class="hud"><span>${MODES[state.settings.mode]}</span>
         <span>${turn}${match.turnDeadline ? ` · <strong data-deadline="${match.turnDeadline}"></strong>` : ''}</span>
-        <span>${match.deadline ? `Round <strong data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
+        <span>${match.deadline ? `Round <strong data-round-clock data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
       </div>
       ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
         !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
-      <div class="word" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
+      <div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
+      <div class="word" role="img" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
       <div class="keyboard" aria-label="Letter keyboard">${keys.map((row) => `<div class="key-row">${[...row].map((letter) =>
-        `<button class="key" data-online="letter" data-letter="${letter}" ${disabled || match.letters[letter] ? 'disabled' : ''}
+        `<button class="key" data-online="letter" data-letter="${letter}" ${disabled ? 'disabled' : ''} aria-disabled="${Boolean(match.letters[letter])}"
           data-status="${match.letters[letter] ?? ''}">${letter}</button>`).join('')}</div>`).join('')}</div>
       <div class="game-actions"><form id="online-guess">
         <label class="visually-hidden" for="online-word">Full word guess</label>
         <input id="online-word" data-preserve name="value" required maxlength="100" placeholder="Guess the word" autocomplete="off" ${disabled ? 'disabled' : ''}>
-        <button ${disabled ? 'disabled' : ''}>GUESS</button>
+        <button id="online-guess-submit" ${disabled ? 'disabled' : ''}>GUESS</button>
       </form><button data-online="hint" ${disabled || !match.hint ? 'disabled' : ''}>HINT · −1 LIFE</button></div>`;
   }
 
@@ -181,11 +225,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       `<li><span>${ordinal(row.rank)} · ${playerName(row.id)}</span>
         <strong>${row.points} pts</strong>${row.answer ? `<small>${escapeHtml(row.answer)} · ${row.outcome} · ♥ ${row.remainingLives}${row.elapsed === undefined ? '' :
         ` · ${row.elapsed.toFixed(1)}s · ${row.accuracy === null ? '—' : `${row.accuracy}%`}`}</small>` : ''}</li>`).join('')}</ol></section>`;
-    return `<h1 class="screen-title" tabindex="-1">${final ? 'MATCH COMPLETE' : 'ROUND COMPLETE'}</h1>
+    return `<div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
+      <h1 class="screen-title" tabindex="-1">${final ? 'MATCH COMPLETE' : 'ROUND COMPLETE'}</h1>
       ${final ? `<p class="podium-title">${winners.length > 1 ? 'Tied winners' : winners[0].id === state.self ? 'Victory!' : 'Winner'} ·
         ${winners.map(({ id }) => playerName(id)).join(', ')}</p>
         <div class="podium">${match.totals.filter(({ rank }) => rank <= 3).map(({ rank, id }) =>
           `<div><strong>${ordinal(rank)}</strong>${avatar(state.players.find((player) => player.id === id)?.avatar)}<span>${playerName(id)}</span></div>`).join('')}</div>` : ''}
+      ${matchAwards && final ? `<p class="achievement-toast">${matchAwards} achievement${matchAwards === 1 ? '' : 's'} unlocked</p>` : ''}
       ${leaderboard(match.report, 'Round leaderboard')}${leaderboard(match.totals, 'Match leaderboard')}
       ${host ? `<div class="online-buttons">${final ? '<button class="primary" data-online="rematch">Rematch</button><button class="primary" data-online="lobby">Return to lobby</button>'
         : '<button class="primary" data-online="next">Next round</button>'}</div>` : '<p>Waiting for the host.</p>'}`;
@@ -193,11 +239,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function render() {
     const match = state?.match;
+    const phaseTitles = { words: 'Secret Word', play: 'Online Round', results: 'Round Results', final: 'Match Results' };
+    const title = match ? phaseTitles[match.phase] : state ? 'Online Lobby' : 'Online Arcade';
+    document.title = `${title} — Last Letter`;
     const screen = match ? `${match.matchId}:${match.number}:${match.phase}` : state?.code ?? 'entry';
     const same = screen === lastScreen;
     const oldActive = document.activeElement;
     const active = root.contains(oldActive) ? oldActive : null;
-    const focusKey = active?.name || active?.dataset.online;
+    const focusKey = active?.id || active?.name || active?.dataset.online;
     const formValues = same ? new Map([...root.querySelectorAll('[data-preserve], #online-settings select')].map((field) => [field.name, field.value])) : new Map();
     const host = state?.host === state?.self;
     root.innerHTML = `<button class="text-button" data-online="leave">← ${state ? 'Leave room' : 'Main menu'}</button>
@@ -209,10 +258,24 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (!same) root.querySelector('h1').focus();
     else if (focusKey) {
       const target = [...root.querySelectorAll('button, input, select')].find((field) =>
-        (field.name || field.dataset.online) === focusKey && field.dataset.letter === active.dataset.letter &&
+        (field.id || field.name || field.dataset.online) === focusKey && field.dataset.letter === active.dataset.letter &&
         field.dataset.player === active.dataset.player && !field.disabled);
-      target?.focus({ preventScroll: true });
+      (target ?? root.querySelector('h1')).focus({ preventScroll: true });
       if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
+    }
+    const stage = root.querySelector('.online-stage canvas');
+    if (stage) {
+      const player = state.players.find(({ id }) => id === state.self);
+      const progress = match.progress?.find(({ id }) => id === state.self);
+      const finished = match.report?.find(({ id }) => id === state.self);
+      const won = match.phase === 'final' ? match.totals[0].points === match.totals.find(({ id }) => id === state.self)?.points : finished?.rank === 1;
+      const lost = state.settings.lives - (progress?.lives ?? finished?.remainingLives ?? state.settings.lives);
+      stage.parentElement.classList.toggle('last-life-stage', progress?.lives === 1);
+      drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
+      if (!same && match.report) {
+        react(stage, won ? 'victory' : 'defeat');
+        playSound(won ? 'victory' : 'defeat');
+      }
     }
     lastScreen = screen;
     message(feedback);
@@ -221,19 +284,26 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   root.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-online]');
-    if (!button) return;
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
     const action = button.dataset.online;
     if (action === 'leave') {
+      if (state?.match && state.match.phase !== 'final' && !confirm('Leave this room and abandon the match?')) return;
       if (state && socket.connected) send('leave');
       else exit();
-    } else if (action === 'copy') {
+    } else if (action === 'copy' || action === 'code') {
       const url = new URL(location.pathname, location.origin);
       url.searchParams.set('room', state.code);
       try {
-        await navigator.clipboard.writeText(url.href);
-        message('Invitation copied.');
+        await navigator.clipboard.writeText(action === 'code' ? state.code : url.href);
+        message(action === 'code' ? 'Room code copied.' : 'Invitation copied.');
       } catch {
-        message(url.href);
+        const field = root.querySelector('.copy-fallback');
+        if (!field) return;
+        field.hidden = false;
+        field.value = action === 'code' ? state.code : url.href;
+        field.focus();
+        field.select();
+        message('Copy the selected text to share.');
       }
     } else if (action === 'ready') {
       send(action, { ready: !state.players.find(({ id }) => id === state.self).ready });
@@ -242,19 +312,31 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     else send(action);
   });
 
+  root.addEventListener('change', (event) => {
+    if (event.target.id !== 'room-character') return;
+    saveCharacter(event.target.value);
+    send('character', { character: event.target.value });
+  });
+
   root.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.target;
     const data = new FormData(form);
     if (form.id === 'online-entry') {
       const action = event.submitter?.value ?? 'join';
-      send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'),
+      updatePreferences({ nickname: data.get('name').trim(), avatar: data.get('avatar') ?? 'ghost' });
+      send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'), character: getCharacter(),
         mode: mode === 'duel' ? 'duel' : 'independent' });
     } else if (form.id === 'online-settings') {
       const settings = Object.fromEntries(data);
       for (const key of ['lives', 'seconds', 'rounds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
-      send('settings', { settings });
+      const { pack, mix } = settings;
+      delete settings.pack;
+      delete settings.mix;
+      const localPack = getPacks().find(({ id }) => id === pack);
+      const update = pack === 'current' ? { keep: true } : localPack ? { name: localPack.name, words: localPack.words } : null;
+      send('settings', { settings, customPack: update && { ...update, mix: mix === 'yes' } });
     } else if (form.id === 'online-secret') {
       send('word', { value: data.get('value') });
     } else if (form.id === 'online-guess') {
@@ -270,27 +352,37 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   }
 
   socket.on('connect', () => {
-    const token = sessionStorage.getItem(SESSION);
+    const token = readStored(SESSION_KEY, 'sessionStorage');
     if (token) send('resume', { token });
     else message('');
   });
-  socket.on('disconnect', () => {
-    pending = false;
-    message('Connection lost. Reconnecting…');
+  socket.on('disconnect', (reason) => {
+    pending = undefined;
+    if (reason === 'io server disconnect' && !state) message('Connection idle. Select Create room or Join room to reconnect.');
+    else message('Connection lost. Reconnecting…');
   });
-  socket.on('connect_error', () => message('Connecting to the arcade…'));
+  socket.on('connect_error', () => message('The arcade server is unavailable. Retrying…'));
   socket.on('room:state', (next) => {
-    if (next.host !== state?.host || JSON.stringify(next.settings) !== JSON.stringify(state?.settings)) lastScreen = null;
-    if (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId) feedback = '';
+    if (state && next.players.some(({ id }) => !state.players.some((player) => player.id === id))) playSound('join');
+    if (state && next.match && next.match.matchId !== state.match?.matchId) playSound('start');
+    if (next.host !== state?.host || JSON.stringify([next.settings, next.customPack]) !== JSON.stringify([state?.settings, state?.customPack])) lastScreen = null;
+    if (!justResumed && (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId)) feedback = '';
+    justResumed = false;
     const previousLives = new Map(state?.match?.progress?.map(({ id, lives }) => [id, lives]));
     changedLives = new Set(next.match?.progress?.filter(({ id, lives }) => lives < previousLives.get(id)).map(({ id }) => id));
+    if (next.match?.matchId !== state?.match?.matchId) matchAwards = 0;
+    if (next.match?.phase === 'final' && next.match.performance) {
+      const standing = next.match.totals.find(({ id }) => id === next.self);
+      matchAwards = Math.max(matchAwards, record({ id: next.match.matchId, mode: next.settings.mode, won: standing.rank === 1,
+        score: standing.points, players: next.players.length, ...next.match.performance }));
+    }
     state = next;
-    offset = state.serverTime - Date.now();
+    offset = state.serverTime - performance.now();
     render();
   });
   socket.on('room:closed', (reason) => {
     state = null;
-    sessionStorage.removeItem(SESSION);
+    writeStored(SESSION_KEY, null, 'sessionStorage');
     render();
     message(reason);
   });

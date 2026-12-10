@@ -1,32 +1,50 @@
+import { addressBudgets, clientAddress, windowBudget } from './limits.js';
+import { validCharacter } from '../src/characters.js';
+import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { CATEGORIES, DIFFICULTIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
-import { GRACE, Match, requireAction } from './match.js';
+import { ActionError, GRACE, Match, requireAction } from './match.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const IDLE = 30 * 60_000;
 const MAX_ROOMS = 500;
+const UNJOINED_IDLE = 120_000;
+const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
+const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints']);
+const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
+const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
   lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true };
 
 function settingsFrom(current, input) {
   const { mode, category, difficulty, lives, seconds, rounds, source, hints } = { ...current, ...input };
-  requireAction(Object.hasOwn(MODES, mode) && CATEGORIES.includes(category) && DIFFICULTIES.includes(difficulty)
+  requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && CATEGORIES.includes(category) && DIFFICULTIES.includes(difficulty)
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
     && ['computer', 'players'].includes(source) && typeof hints === 'boolean', 'Invalid room settings.');
   return { mode, category, difficulty, lives, seconds, rounds, source, hints };
 }
 
-export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
+export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
   const rooms = new Map();
   const sessions = new Map();
+  const addressLimits = addressBudgets();
+  let nextSweep = 0;
 
   function publish(room) {
-    const players = room.players.map(({ id, name, avatar, connected, ready }) => ({ id, name, avatar, connected, ready }));
+    room.dirty = false;
+    const players = room.players.map(({ id, name, avatar, character, connected, ready }) => ({ id, name, avatar, character, connected, ready }));
     for (const player of room.players) {
       if (!player.connected) continue;
+      if (player.socket.conn.writeBuffer.length >= 64) {
+        player.socket.conn.close();
+        continue;
+      }
       const view = {
-        code: room.code, self: player.id, host: room.host, settings: room.settings, players,
+        code: room.code, lobbyId: room.lobbyId, self: player.id, host: room.host, settings: room.settings, players,
+        customPack: room.customPack ? { name: room.customPack.name, count: room.customPack.words.length, mix: room.customPack.mix } : null,
         match: room.match ? { ...room.match.view(player.id), matchId: room.matchId } : null,
         serverTime: now(),
       };
@@ -40,7 +58,10 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
 
   function detach(player, event) {
     if (event) player.socket?.emit('room:closed', event);
-    if (player.socket) player.socket.data.player = null;
+    if (player.socket) {
+      player.socket.data.player = null;
+      player.socket.data.unjoinedSince = now();
+    }
     player.socket = null;
     player.connected = false;
     player.disconnectedAt = now();
@@ -50,6 +71,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
     detach(player, reason);
     sessions.delete(player.token);
     room.players = room.players.filter((item) => item !== player);
+    room.dirty = true;
   }
 
   function close(room, reason) {
@@ -57,12 +79,14 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
     rooms.delete(room.code);
   }
 
-  function maintain(room) {
-    const time = now();
+  function maintain(room, time = now()) {
     if (room.closed) return;
-    if (!room.match) {
-      for (const player of [...room.players]) {
-        if (!player.connected && time - player.disconnectedAt >= GRACE) remove(room, player);
+    for (const player of [...room.players]) {
+      if (player.connected || time - player.disconnectedAt < GRACE) continue;
+      if (!room.match) remove(room, player);
+      else if (player.token !== null) {
+        sessions.delete(player.token);
+        player.token = null;
       }
     }
     if (!room.players.length || time - room.touched >= IDLE ||
@@ -72,15 +96,19 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
       return;
     }
     if (!room.players.some((player) => player.id === room.host && player.connected)) {
-      room.host = room.players.find((player) => player.connected)?.id ?? null;
+      const host = room.players.find((player) => player.connected)?.id ?? null;
+      if (room.host !== host) room.dirty = true;
+      room.host = host;
     }
-    room.match?.tick();
+    if (room.match?.tick(time)) room.dirty = true;
+    if (room.match?.previous) room.previous = room.match.previous;
   }
 
   function attach(socket, player) {
     player.connected = true;
     player.socket = socket;
     player.signature = null;
+    player.room.dirty = true;
     socket.data.player = player;
     return { token: player.token };
   }
@@ -90,11 +118,12 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
     requireAction(room.players.length >= 2 && room.players.length <= maximum, 'Set the correct player count for this mode.');
     requireAction(room.players.every((player) => player.connected && player.ready), 'All players must be connected and ready.');
     room.matchId = randomUUID();
-    room.match = new Match(room.settings, room.players, now);
+    room.match = new Match(room.settings, room.players, now, room.customPack, room.previous);
   }
 
   function lobby(room) {
     room.match = null;
+    room.lobbyId = randomUUID();
     for (const player of [...room.players]) {
       if (!player.connected) remove(room, player);
       else player.ready = false;
@@ -102,61 +131,75 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
   }
 
   io.on('connection', (socket) => {
-    let budget = 40;
-    let windowStart = now();
+    const address = clientAddress(socket.request, trustedHops);
+    const general = windowBudget(60, 10_000);
+    const guesses = windowBudget(24, 5_000);
+    const invalid = windowBudget(10, 10_000);
+    let latestSequence = 0;
+    socket.data.unjoinedSince = now();
     socket.on('room:action', (input, ack) => {
+      const time = now();
+      const admitted = general.take(time);
       if (typeof ack !== 'function') return;
+      if (!admitted || invalid.blocked(time)) return ack({ ok: false, error: 'Too many actions. Try again shortly.' });
       try {
-        const time = now();
-        if (time - windowStart >= 1000) {
-          budget = 40;
-          windowStart = time;
-        }
-        requireAction(budget-- > 0, 'Too many actions. Try again shortly.');
-        requireAction(input && typeof input === 'object' && !Array.isArray(input), 'Invalid action.');
+        requireAction(record(input) && typeof input.action === 'string' && input.action.length <= 16, 'Invalid action.');
+        requireAction(Number.isSafeInteger(input.sequence) && input.sequence > latestSequence, 'Action already handled. Refresh the room if needed.');
+        latestSequence = input.sequence;
         const { action } = input;
+        if (['create', 'join', 'resume'].includes(action) && !addressLimits.take(address, action, time)) {
+          return ack({ ok: false, error: 'Too many room requests. Try again in a minute.' });
+        }
+        if (action === 'guess' && !guesses.take(time)) return ack({ ok: false, error: 'Guessing too quickly. Try again shortly.' });
         let player = socket.data.player;
         let room = player?.room;
-        if (room) maintain(room);
+        if (room && !room.actions.take(time)) return ack({ ok: false, error: 'The room is busy. Try again shortly.' });
+        if (room) maintain(room, time);
         if (action === 'resume') {
           requireAction(!socket.data.player, 'Already in a room.');
-          requireAction(typeof input.token === 'string' && input.token.length === 36, 'Session expired.');
+          requireAction(typeof input.token === 'string' && tokenPattern.test(input.token), 'Session expired.');
           player = sessions.get(input.token);
           requireAction(player && (player.connected || time - player.disconnectedAt < GRACE), 'Session expired.');
           room = player.room;
           maintain(room);
           requireAction(!room.closed && sessions.has(input.token), 'Session expired.');
+          sessions.delete(input.token);
+          player.token = randomUUID();
+          sessions.set(player.token, player);
           if (player.connected) detach(player, 'This session moved to another tab.');
           ack({ ok: true, ...attach(socket, player) });
         } else if (action === 'create' || action === 'join') {
           requireAction(!socket.data.player, 'Leave your current room first.');
-          const name = typeof input.name === 'string' ? input.name.trim() : '';
-          requireAction(name.length >= 1 && name.length <= 20 && !/[\u0000-\u001f\u007f]/.test(name)
+          const name = typeof input.name === 'string' ? input.name.normalize('NFKC').trim() : '';
+          requireAction(name.length >= 1 && name.length <= 20 && !/[\p{C}<>]/u.test(name)
             && AVATARS.includes(input.avatar), 'Enter a guest name and choose an avatar.');
+          const character = input.character ?? 'classic';
+          requireAction(validCharacter(character), 'Choose a valid Hangman character.');
           if (action === 'create') {
-            requireAction(rooms.size < MAX_ROOMS, 'The arcade is full. Try again later.');
+            requireAction(rooms.size < maxRooms, 'The arcade is full. Try again later.');
             const settings = settingsFrom(defaultSettings, { mode: input.mode ?? 'duel' });
             let code;
             do {
               code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
             } while (rooms.has(code));
-            room = { code, settings, players: [], touched: time };
+            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time, actions: windowBudget(180, 10_000) };
             rooms.set(code, room);
           } else {
             requireAction(typeof input.code === 'string' && /^[a-z]{6}$/i.test(input.code), 'Enter a six-letter room code.');
             room = rooms.get(input.code.toUpperCase());
-            requireAction(room, 'Room not found.');
+            requireAction(room, JOIN_DENIED);
             maintain(room);
-            requireAction(!room.closed && !room.match, 'Room unavailable or match already started.');
-            requireAction(room.players.length < (room.settings.mode === 'duel' ? 2 : 6), 'Room is full.');
+            requireAction(!room.closed && !room.match && room.players.length < (room.settings.mode === 'duel' ? 2 : 6), JOIN_DENIED);
           }
-          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, room, ready: false };
+          requireAction(!room.players.some((member) => guestKey(member.name) === guestKey(name)), 'That guest name is already in this room.');
+          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false };
           room.players.push(player);
           room.host ??= player.id;
           sessions.set(player.token, player);
           ack({ ok: true, ...attach(socket, player) });
         } else {
           requireAction(player && !room.closed && socket.data.player === player, 'Join a room first.');
+          if (lobbyActions.has(action)) requireAction(input.lobbyId === room.lobbyId, 'That lobby has changed.');
           const host = player.id === room.host;
           const match = room.match;
           const current = match && input.matchId === room.matchId && input.roundId === match.roundId;
@@ -168,15 +211,32 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
                 detach(player);
                 player.disconnectedAt = time - GRACE;
                 sessions.delete(player.token);
+                player.token = null;
               }
               break;
             case 'settings':
               requireAction(host && !match, 'Only the lobby host can change settings.');
-              requireAction(input.settings && typeof input.settings === 'object' && !Array.isArray(input.settings), 'Invalid settings.');
+              requireAction(record(input.settings) && Object.keys(input.settings).every((key) => settingsKeys.has(key)), 'Invalid settings.');
               {
                 const settings = settingsFrom(room.settings, input.settings);
                 requireAction(settings.mode !== 'duel' || room.players.length <= 2, '1V1 supports two players.');
-                if (JSON.stringify(room.settings) !== JSON.stringify(settings)) {
+                let customPack = room.customPack;
+                if (input.customPack !== undefined) {
+                  if (input.customPack === null) customPack = null;
+                  else {
+                    requireAction(record(input.customPack) && typeof input.customPack.mix === 'boolean', 'Invalid word pack settings.');
+                    let pool;
+                    try {
+                      pool = input.customPack.keep === true ? room.customPack : validatePack(input.customPack);
+                    } catch (error) {
+                      throw new ActionError(error.message);
+                    }
+                    requireAction(pool, 'No room pack to keep.');
+                    customPack = { name: pool.name, words: pool.words, mix: input.customPack.mix };
+                  }
+                }
+                if (JSON.stringify([room.settings, room.customPack]) !== JSON.stringify([settings, customPack])) {
+                  room.customPack = customPack;
                   room.settings = settings;
                   for (const member of room.players) member.ready = false;
                 }
@@ -185,6 +245,10 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
             case 'ready':
               requireAction(!match && typeof input.ready === 'boolean', 'Ready is only available in the lobby.');
               player.ready = input.ready;
+              break;
+            case 'character':
+              requireAction(!match && validCharacter(input.character), 'Choose a valid lobby character.');
+              player.character = input.character;
               break;
             case 'kick': {
               requireAction(host && !match && input.target !== player.id, 'Only the lobby host can remove other players.');
@@ -199,11 +263,11 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
               break;
             case 'word':
               requireAction(current, 'That round is closed.');
-              match.setWord(player.id, input.value);
+              match.setWord(player.id, input.value, time);
               break;
             case 'guess':
               requireAction(current, 'That round is closed.');
-              feedback = match.guess(player.id, input);
+              feedback = match.guess(player.id, input, time);
               break;
             case 'next':
               requireAction(host && current && match.phase === 'results', 'Only the host can advance.');
@@ -218,15 +282,18 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
               lobby(room);
               break;
             default:
-              throw new Error('Unknown action.');
+              throw new ActionError('Unknown action.');
           }
+          if (!['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
           ack({ ok: true, feedback });
         }
         room.touched = time;
         maintain(room);
-        if (!room.closed) publish(room);
+        if (!room.closed && room.dirty) publish(room);
       } catch (error) {
-        ack({ ok: false, error: error.message });
+        if (!(error instanceof ActionError)) onInternalError();
+        invalid.take(time);
+        ack({ ok: false, error: error instanceof ActionError ? error.message : 'Unable to process that action.' });
       }
     });
 
@@ -234,17 +301,31 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
       const player = socket.data.player;
       if (!player) return;
       detach(player);
+      player.room.dirty = true;
       maintain(player.room);
       if (!player.room.closed) publish(player.room);
     });
   });
 
   const interval = setInterval(() => {
+    const time = now();
+    if (time >= nextSweep) {
+      nextSweep = time + 10_000;
+      addressLimits.prune(time);
+      for (const socket of io.sockets.sockets.values()) {
+        if (!socket.data.player && time - socket.data.unjoinedSince >= UNJOINED_IDLE) socket.disconnect(true);
+      }
+    }
     for (const room of rooms.values()) {
       maintain(room);
-      if (!room.closed) publish(room);
+      if (!room.closed && room.dirty) publish(room);
     }
   }, tickMs);
   interval.unref();
-  return () => clearInterval(interval);
+  return () => {
+    clearInterval(interval);
+    sessions.clear();
+    rooms.clear();
+    addressLimits.clear();
+  };
 }

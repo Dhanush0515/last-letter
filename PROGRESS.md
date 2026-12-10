@@ -1,0 +1,31 @@
+# Last Letter checkpoints
+
+- Phase 1 (v0.4) complete. Expanded to 2,102 normalized unique entries across 13 themed categories and a combined category. Verified four difficulty bands, duplicate detection, and rotation.
+- Phase 2 (v0.4) complete. Local editor, bounded TXT/JSON import and export, solo and host selection, built-in mixing, and server-only room pools.
+- Phase 3 (v0.5) complete. Eight original staged sprites, animated previews and reactions, persistent selection, and multiplayer synchronization.
+- Phase 4 (v0.5) complete. Arcade cabinet styling, screen transitions, last-life and timer indicators, responsive controls, and optional CRT and reduced-motion settings.
+- Phase 5 (v0.5) complete. Original synthesized sound effects and optional background loop, with persistent volume controls and gesture-based audio startup.
+- Phase 6 (v0.6) complete. Help, persistent guest settings, local records and 15 achievements, copy controls, reconnect feedback, and abandon confirmation.
+- Phase 7 complete. Clean install, 22 passing Node tests, production build, local Render health endpoint, and Chromium checks at 320 px and 1280 px. No merge or deployment.
+
+## v0.9 release candidate
+
+- Phase 1 — Verified GitHub: draft PR #3 is open and `main` ends at v0.3 merge `2185dc9`. The RC branch was created from `main` and advanced locally to the v0.6 checkpoint `f2e0ac7`. Baseline: 22 tests passed, Vite build 109.82 kB JS (42.92 kB gzip), 15.82 kB CSS (4.55 kB gzip).
+- Priorities: high — transitive WebSocket DoS advisory, reusable reconnect credential and missing browser origin policy; medium — connection/room abuse limits, room lifecycle and hostile/corrupt input, repeated server state work; low — responsive and accessibility defects and dictionary inconsistencies.
+- Phase 2 — Enforced Socket.IO browser origins and production browser policy, rotated reconnect credentials on transfer, rejected stale lobby/action IDs and duplicate normalized names, constrained action input, and sanitized error responses. Patched `ws` to 8.23.2; npm audit reports zero findings. Fixed a flaky preexisting score expectation for words with different letter counts.
+- Phase 3 — Added socket, guess, invalid-action, room and address budgets; unified unavailable room responses; bounded connection counts, output buffering and address tracking; revoked expired sessions and closed idle unjoined sockets. 27 tests passed.
+- Phase 4 — Unified authoritative deadlines and move timestamps, skipped departed setters, used cryptographic online word selection, and capped untimed online rounds at 15 minutes. Added regressions for simultaneous final guesses, deadline races, final-state reconnects, rapid starts, and exhausted boards. 32 tests passed.
+- Phase 5 — Measured 8 rooms, 48 local WebSocket clients and 240 acknowledgements. Changed the server to build views only on state changes and split the browser's online chunk. Idle view builds fell from 960 to 0 over five seconds, and idle network events stayed at zero. Initial JS fell from 109.82 kB to 54.13 kB (42.92 to 25.61 kB gzip).
+- Phase 6 — Corrected low-contrast labels during transitions, long-title wrapping, word-board labels, keyboard focus, reconnect messaging, and corrupted/blocked storage handling. Chromium screen sweeps passed at 320, 375, 768, 1280, and 1920 px, with touch emulation at the smallest widths and no axe WCAG A/AA findings in the tested views at 320 and 1280 px. 34 automated tests passed.
+- Phase 7 — Audited all 2,102 raw answers for normalized duplicates, allowable characters, hidden tiles, and both letter and full-phrase solves. Cross-checked the 820 derived vocabulary entries against the local WordNet source (819 matches, plus the editorial entry Weathering), reviewed themed lists, corrected title spellings, and adjusted selected difficulty outliers. Count remains 2,102. 35 tests passed.
+- Phase 8 — Bumped to 0.9.0, added GitHub Actions, documented Render and proxy setup, added startup/readiness checks, graceful shutdown, sanitized logs, and the release checklist. 36 tests, production build, and npm audit passed locally.
+- Phase 9 — Clean install, 37 automated tests, 0 npm audit findings, production build, assigned PORT, HTTPS origin configuration, and SIGTERM shutdown passed. Chromium passed all five viewport widths, desktop keyboard and mobile touch, two-client refresh/reconnect, 60-letter answer, corrupted storage, unavailable server, audio scheduling, and pack import/export.
+- Final bundle (kB, Vite): initial JS 55.69 / 26.23 gzip, online JS 57.98 / 19.23 gzip, CSS 16.05 / 4.59 gzip, font 12.51. The baseline initial JS was 109.82 / 42.92 gzip.
+- Final loopback run: 8 rooms, 48 WebSocket clients, 240 guess acknowledgements; p50 5.73 ms, p95 16.05 ms. Server RSS 58.6 MiB at startup and 70.6 MiB at completion. Five idle seconds built 0 views and sent 0 room-state events. This short run measures local behavior only.
+- Release gates: confirm hosted CI, then verify a Render staging match and a manual physical-device/screen-reader pass before tagging v1.0.
+
+## v1.0.0
+
+- Verified that draft PR #4 pointed to RC commit `157a45d`. Reused its branch and review thread.
+- Added original pixel art and deployment-aware social metadata, set the version to 1.0.0, and finalized controls, privacy, Render and rollback documentation.
+- Local validation passed: 38 tests, 2,102 unchanged dictionary entries, production build, npm audit, asset delivery, health, configured WebSocket origins, and Chromium solo and multiplayer smoke checks at 320–1920 px. The Render staging, physical mobile, and screen-reader checks remain open.

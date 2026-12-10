@@ -1,13 +1,13 @@
+import { answerKey, formatWord } from './word-format.js';
+
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
-const normalize = (value) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random } = {}) {
-  const startedAt = now();
+export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
   const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
-  const solution = answer.toUpperCase();
+  const solution = formatWord(answer).toUpperCase();
   let remainingLives = lives;
   let attempts = 0;
   let correct = 0;
@@ -28,8 +28,8 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
     return [...new Set([...solution].filter((letter) => isLetter(letter) && !letters.has(letter)))];
   }
 
-  function apply(action, value) {
-    expire(now());
+  function apply(action, value, time = now()) {
+    expire(time);
     if (outcome !== 'playing') return 'ended';
     let feedback;
     if (action === 'letter') {
@@ -43,12 +43,12 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
       else remainingLives--;
       feedback = hit ? 'correct' : 'incorrect';
     } else if (action === 'word') {
-      const word = normalize(value);
+      const word = answerKey(value);
       if (!word) return 'invalid';
       if (words.has(word)) return 'repeat';
       words.add(word);
       attempts++;
-      if (word === normalize(solution)) {
+      if (word === answerKey(solution)) {
         correct++;
         for (const letter of missingLetters()) letters.set(letter, 'correct');
       } else {
@@ -65,13 +65,12 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
     } else {
       return 'invalid';
     }
-    if (!missingLetters().length) finish('won');
-    else if (!remainingLives) finish('lost');
+    if (!missingLetters().length) finish('won', time);
+    else if (!remainingLives) finish('lost', time);
     return feedback;
   }
 
-  function snapshot() {
-    const time = now();
+  function snapshot(time = now()) {
     expire(time);
     return {
       outcome,
@@ -81,6 +80,7 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
       hintAvailable: !hintUsed && remainingLives > 1 && outcome === 'playing',
       secondsLeft: seconds ? Math.max(0, Math.ceil((deadline - (endedAt ?? time)) / 1000)) : null,
       elapsed: ((endedAt ?? time) - startedAt) / 1000,
+      attempts, correct,
       accuracy: attempts ? Math.round(correct * 100 / attempts) : null,
       answer: outcome === 'playing' ? null : answer,
     };

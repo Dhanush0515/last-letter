@@ -1,6 +1,6 @@
 # Last Letter
 
-Last Letter v0.3 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The five built-in categories and four difficulties contain 400 words and titles.
+Last Letter v1.0.0 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
 ## Local development
 
@@ -16,22 +16,22 @@ npm start
 
 Stop the developer server before running `npm start` on the same port. Both commands use `PORT` or default to 3000. The dev server combines Vite and Socket.IO on the same origin. The production server serves `dist/` and the Socket.IO endpoint; `GET /health` returns readiness. Checks use Node's test runner and real Socket.IO clients with a controlled clock.
 
-## Solo
+## Controls and solo play
 
-Choose a word pack, difficulty, 4–10 lives, and an optional timer. Click or type a letter to reveal every occurrence. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, and case.
+Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
 You can use one hint per round while you have at least two lives. It reveals a random hidden letter for one life. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
 
 ## Online rooms
 
-Choose a guest name and pixel avatar. Create a room or join using an invitation link or six-letter code. Rooms are unlisted; anyone with the code can join the lobby until it fills or the match starts. The host configures the mode, word pack, difficulty, lives, timer, 1/3/5/10 rounds, word source, and hints. Saving changed settings resets readiness. All players must be connected and ready to start. The host can remove players in the lobby and advance or replay a completed round or match. Players who disconnect can resume in the same browser tab for 90 seconds. When the host disconnects, the first connected player takes over.
+Choose a guest name and pixel avatar. Create a room or join using an invitation link or six-letter code. Rooms are unlisted; anyone with the code can join the lobby until it fills or the match starts. The host configures the mode, word pack, difficulty, lives, timer, 1/3/5/10 rounds, word source, and hints. Saving changed settings resets readiness. All players must be connected and ready to start. The host can remove players in the lobby and advance or replay a completed round or match. Players who disconnect can resume in the same browser tab for 90 seconds. Refresh or a browser-created duplicate tab uses the current tab session when available. A successful connection transfer revokes the prior credential. When the host disconnects, the first connected player takes over.
 
 - **1v1** gives both players independent boards. With computer words both solve the same word. With player words each person submits the other's word.
 - **Independent race** gives two to six players the same secret and separate boards. Other players see progress counts and lives without seeing guesses or letters.
 - **Turn-based** gives players one shared board. A valid action advances the turn. A connected player has 15 seconds to act before losing a life and passing the turn. Disconnected and eliminated players are skipped.
 - **Shared-board race** lets eligible players guess simultaneously on one board. The server credits the first accepted reveal.
 
-In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hints are optional, cost one life, and are available once per player per round while they have at least two lives. In the shared modes, everyone sees the hint and it awards no points. The server reveals answers in the round results only.
+In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hints are optional, cost one life, and are available once per player per round while they have at least two lives. In the shared modes, everyone sees the hint and it awards no points. The server reveals answers in the round results only. Online rounds with the timer off have a 15-minute safety deadline.
 
 ## Scoring
 
@@ -46,11 +46,16 @@ The speed window is the selected timer, or 90 seconds for untimed rounds. The se
 
 Independent round standings put finishers first, then sort by points and faster completion. Shared modes award 100 points for each distinct letter newly revealed by a correct guess, plus 300 for a correct full-word guess. The same letter cannot award points twice. Match standings sum round points and ties share a place. The final podium reflects match standings.
 
-## Deployment
+## Deployment and rollback
 
-The repository includes a Blueprint for one free Render Web Service. It installs build dependencies, builds Vite, and runs the Node server on Render's assigned port. No secrets, external APIs, or database are required.
+The [Render Blueprint](render.yaml) defines one free Node Web Service. It installs locked dependencies with `npm ci --include=dev`, runs `npm run build`, and starts `node server/index.js` on Render's assigned `PORT`. It uses Node 24.22.3 and checks `/health`. The server refuses to start if the production frontend is missing.
 
-Use one service instance. Rooms and session identifiers are in memory and are lost on process restart or service spin-down. Empty rooms expire after the reconnect window and inactive rooms after 30 minutes. Free Render services may sleep and take time to wake.
+1. In Render, apply the Blueprint to the intended repository and branch, or configure a single staging Web Service with the same settings. Turn off automatic deploys if you want to promote a specific commit manually.
+2. Deploy the release commit to staging. Confirm `GET /health` returns `{"ok":true}`, the home page and social image load over HTTPS, and two separate browser sessions can join a room, play a round, and reconnect. In the browser network panel, verify Socket.IO upgrades to WebSocket.
+3. For the default Render hostname, Render supplies `RENDER_EXTERNAL_URL`. The server accepts that exact origin for Socket.IO and uses it for the canonical URL and social image. If a different HTTPS domain is primary, set `PUBLIC_SITE_URL` to its root URL and also add that origin to comma-separated `ARCADE_ORIGINS`. The latter takes exact origins without a trailing slash or path. The preview uses the configured public URL and omits room invitation codes.
+4. Keep one instance. By default, request limits use the socket peer address. Set `TRUST_PROXY_HOPS` only after verifying the number of trusted ingress hops and the forwarded address chain in staging. Confirm valid clients can connect through the intended origin and that an unrelated browser origin is rejected. Keep the previous healthy deployment available during promotion.
+
+If a production release fails, pause automatic deploys. In the Render service's dashboard, select the previous successful deployment and use **Rollback**. If the previous deploy is unavailable, manually deploy its known-good commit. Review the current environment variables and Blueprint settings separately. After rollback, check `/health`, reload the page in both clients, and play a new online round. A rollout or rollback ends rooms held in the old process.
 
 ## Structure
 
@@ -59,3 +64,43 @@ Use one service instance. Rooms and session identifiers are in memory and are lo
 - `src/online.js` renders online screens and sends moves to the server. `src/avatars.js` draws the original pixel avatars.
 
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).
+
+The dictionary combines curated themed lists and selected Princeton WordNet headwords. Difficulty considers familiarity, spelling patterns, and uncommon letters. See the [WordNet license](public/licenses/WORDNET.txt).
+
+## Custom word packs
+
+Open **Word packs** from the main menu to create, edit, rename, delete, import, or export personal packs. TXT files use one answer per line. JSON accepts an array of answers or an object with `name` and `words`. Packs contain 2–80 distinct entries of up to 60 characters. Imports are limited to 12 KB.
+
+Select a pack in solo setup or as a private room host. A pack can replace the built-in category or mix with the configured difficulty. Custom entries are available at all difficulties. A room retains its server-side copy through host migration. Guests receive the pack name and count, with answers revealed only in the round results.
+
+**Characters** lets you preview and select eight original Hangman sprites. Your choice is saved on this browser and appears in multiplayer independently of your guest avatar.
+
+## Player settings and records
+
+Display, volume, optional music, guest profile, and Hangman character choices stay in this browser. Synthesized effects and music start after a keyboard or pointer interaction. CRT scanlines and reduced motion are configurable, and the game also respects the operating system's reduced-motion setting.
+
+Player Records tracks finished solo rounds and online matches, including wins, losses, weighted guess accuracy, best score, fastest solve, and current and best solo win streaks. An online match records its cumulative score and counts first-place ties as wins. Unfinished games are excluded. The latest 20 games and 15 local achievements cover solo streaks, difficulty, speed, word packs, multiplayer wins, Party modes, and six-player rooms.
+
+## Privacy and data retention
+
+| Data | Where it stays |
+| --- | --- |
+| Preferences, guest profile, personal packs, achievements, and player records | Browser storage on this site. Clear the site's browser data to remove them. |
+| Reconnect credential | The current browser tab's session storage. It is removed on leaving or when resuming fails. The server rotates it on successful transfer and expires a disconnected session after 90 seconds. |
+| Online room settings, display names, avatars, guesses, words or packs submitted to a room, and scores | In server memory. Room members see profiles, progress, and results. Answers are revealed at round end. Server restarts clear all rooms. Rooms close when emptied, after all players have been disconnected for the reconnect window, or after 30 minutes of inactivity. |
+| Network address | Used temporarily for in-memory anti-abuse limits. The hosting provider may retain normal request and connection logs under its own policies. |
+
+There are no player accounts, advertising integrations, or built-in analytics. Application lifecycle logs record event names and safe status fields. Share room codes and invites only with intended players. Anyone with a code can try to join its lobby.
+
+## Known limitations and future ideas
+
+- Rooms are process-local and don't survive restarts or free-tier spin-down. Run a single instance so every player in a room reaches the same process. Free services may take time to wake.
+- Statistics and packs don't sync between browsers. Packs can be backed up through TXT or JSON export. Clearing the site's browser data removes local records and preferences.
+- Mobile browser and screen-reader behavior varies. See the [release checklist](RELEASE_CHECKLIST.md) for manual coverage still pending.
+- Possible follow-ups include additional locale-specific dictionaries and keyboard layouts, better invite-link handling on mobile, and expanded assistive-technology testing.
+
+## Release checks
+
+Run `npm test` for solo regressions, room lifecycle, all four online modes, secret-answer handling, word-pack validation, character synchronization, and local record calculations. Run `npm run build` and `npm start` to exercise the same static bundle and Node entry point used by Render. With that process running, `curl -fsS http://127.0.0.1:3000/health` should return `{"ok":true}`.
+
+Run `npm run test:load` for eight concurrent rooms and 48 WebSocket clients on an ephemeral loopback port. See the [release checklist](RELEASE_CHECKLIST.md) and [changelog](CHANGELOG.md).

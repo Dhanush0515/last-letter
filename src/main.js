@@ -1,24 +1,64 @@
-import { openOnline } from './online.js';
+import { localId, readStored, SESSION_KEY } from './browser-storage.js';
+import { openHelp, openPrivacy, openRecords } from './player-screens.js';
+import { record } from './player-records.js';
+import { independentScore } from './scoring.js';
+import { playSound, unlockAudio } from './audio.js';
+import { version } from '../package.json';
+import { applyDisplay } from './preferences.js';
+import { openSettings } from './settings-screen.js';
+import { getCharacter } from './characters.js';
+import { openCharacters } from './character-screen.js';
+import { answerKey } from './word-format.js';
+import { openPacks } from './pack-screen.js';
+import { escapeHtml, getPacks, packOptions } from './packs.js';
 import './style.css';
 import { ALPHABET, createRound } from './round.js';
-import { CATEGORIES, DIFFICULTIES, pickWord } from './words.js';
-import { drawArcade } from './art.js';
+import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
+import { drawArcade, react } from './art.js';
 
 const app = document.querySelector('#app');
+document.querySelector('.version').textContent = `V${version}`;
+applyDisplay();
 const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0 };
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
+let soloId;
 let clock;
 let previous;
 let board;
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button:not(:disabled)');
+  if (button && !button.matches('.key, [data-action="hint"], [data-online="hint"]')) {
+    playSound(button.matches('.text-button, .mode') ? 'navigation' : 'select');
+  }
+}, { capture: true });
 
-function show(markup) {
+function show(markup, title) {
   clearInterval(clock);
   board = null;
   const moveFocus = app.hasChildNodes();
   app.innerHTML = markup;
-  if (moveFocus) app.querySelector('h1')?.focus();
+  const heading = app.querySelector('h1');
+  document.title = title ?? `${heading?.textContent ?? 'Hangman Arcade'} — Last Letter`;
+  if (moveFocus) heading?.focus();
+}
+
+async function onlineRoute(mode, invite = '') {
+  show(`<section class="panel">
+    <button class="text-button" data-action="menu">← Main menu</button>
+    <h1 class="screen-title" tabindex="-1">ONLINE ARCADE</h1>
+    <p role="status">Connecting to the arcade…</p>
+  </section>`);
+  const screen = app.firstElementChild;
+  try {
+    const { openOnline } = await import('./online.js');
+    if (screen.isConnected) openOnline({ app, show, menu, mode, invite });
+  } catch {
+    if (screen.isConnected) screen.querySelector('[role="status"]').textContent = 'Online play could not load. Reload and try again.';
+  }
 }
 
 function menu() {
@@ -26,7 +66,7 @@ function menu() {
     <section class="hero" aria-labelledby="title">
       <div class="hero-copy">
         <div class="eyebrow"><span class="led"></span> HANGMAN ARCADE</div>
-        <h1 id="title" tabindex="-1">LAST<span>LETTER</span></h1>
+        <h1 id="title" tabindex="-1">LAST <span>LETTER</span></h1>
         <p>Guess the word before<br>you run out of lives.</p>
       </div>
       <div class="arcade-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
@@ -42,8 +82,16 @@ function menu() {
         <button class="mode online-mode" data-action="duel"><span class="mode-icon" aria-hidden="true">×</span><strong>1V1</strong><small>ONLINE</small></button>
         <button class="mode online-mode" data-action="party"><span class="mode-icon" aria-hidden="true">✦</span><strong>PARTY</strong><small>2–6 PLAYERS</small></button>
       </div>
-    </section>`);
-  drawArcade(app.querySelector('canvas'));
+      <nav class="arcade-links" aria-label="Arcade options">
+        <button class="text-button" data-action="packs">Word packs</button>
+        <button class="text-button" data-action="characters">Characters</button>
+        <button class="text-button" data-action="settings">Settings</button>
+        <button class="text-button" data-action="help">How to play</button>
+        <button class="text-button" data-action="records">Player records</button>
+        <button class="text-button" data-action="privacy">Privacy</button>
+      </nav>
+    </section>`, 'Last Letter — Hangman Arcade');
+  drawArcade(app.querySelector('canvas'), 6, 6, getCharacter());
 }
 
 function options(values, selected, label = (value) => value) {
@@ -61,6 +109,8 @@ function configure() {
           <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
+          <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
+          <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
         </div>
         <button class="primary" type="submit">START ROUND <span aria-hidden="true">▶</span></button>
       </form>
@@ -68,18 +118,23 @@ function configure() {
 }
 
 function start() {
-  previous = pickWord(settings.category, settings.difficulty, previous);
+  const pack = getPacks().find(({ id }) => id === settings.pack);
+  const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
+  const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
+  previous = pickFrom(pool, previous);
+  soloId = localId();
+  playSound('start');
   round = createRound({ ...settings, answer: previous });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>
-      <h1 class="screen-title" tabindex="-1">${settings.category.toUpperCase()}</h1>
+      <h1 class="screen-title" tabindex="-1">${escapeHtml((pack && !settings.mix ? pack.name : settings.category).toUpperCase())}</h1>
       <div class="hud">
         <span>${settings.difficulty.toUpperCase()}</span>
         <span id="lives"></span><span id="timer"></span>
       </div>
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
-      <div id="word" class="word"></div>
+      <div id="word" class="word" role="img"></div>
       <p id="feedback" class="feedback" role="status">Select a letter or type on your keyboard.</p>
       <div class="keyboard" aria-label="Letter keyboard">${keyboard.map((row) => `
         <div class="key-row">${[...row].map((key) => `<button class="key" data-letter="${key}">${key}</button>`).join('')}</div>
@@ -92,7 +147,7 @@ function start() {
         </form>
         <button id="hint" data-action="hint">HINT · −1 LIFE</button>
       </div>
-    </section>`);
+    </section>`, 'Solo Round — Last Letter');
   board = {
     canvas: app.querySelector('canvas'),
     feedback: app.querySelector('#feedback'),
@@ -113,6 +168,10 @@ function updateClock(state = round.snapshot()) {
   }
   const time = state.secondsLeft;
   board.timer.textContent = time === null ? 'TIMER OFF' : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+  if (time !== null && time <= 10 && !board.warned) {
+    board.warned = true;
+    playSound('countdown');
+  }
   board.timer.classList.toggle('danger', time !== null && time <= 10);
 }
 
@@ -132,19 +191,25 @@ function renderRound(feedback) {
     return;
   }
   const lost = settings.lives - state.remainingLives;
-  drawArcade(board.canvas, lost, settings.lives);
+  drawArcade(board.canvas, lost, settings.lives, getCharacter());
+  react(board.canvas, feedback);
+  board.lives.classList.toggle('last-life', state.remainingLives === 1);
+  board.canvas.parentElement.classList.toggle('last-life-stage', state.remainingLives === 1);
   board.lives.textContent = `♥ ${state.remainingLives} / ${settings.lives}`;
   board.word.setAttribute('aria-label', state.tiles.map((tile) => tile ?? 'blank').join(' '));
   board.word.innerHTML = state.tiles.map((tile) => {
     if (tile === ' ') return '|';
     const status = tile === null ? 'hidden' : state.letters[tile] ?? 'punctuation';
-    return `<span class="tile ${status}">${tile === '&' ? '&amp;' : tile ?? ''}</span>`;
+    return `<span class="tile ${status}">${escapeHtml(tile)}</span>`;
   }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
-  if (feedback) board.feedback.textContent = feedbackText[feedback];
+  if (feedback) {
+    board.feedback.textContent = feedbackText[feedback];
+    board.feedback.dataset.feedback = feedback;
+  }
   board.hint.disabled = !state.hintAvailable;
   for (const key of board.keys) {
     const status = state.letters[key.dataset.letter];
-    key.disabled = Boolean(status);
+    key.setAttribute('aria-disabled', String(Boolean(status)));
     if (status) key.dataset.status = status;
   }
   updateClock(state);
@@ -152,12 +217,17 @@ function renderRound(feedback) {
 
 function results(state) {
   const win = state.outcome === 'won';
+  playSound(win ? 'victory' : 'defeat');
+  const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings),
+    fastest: win ? state.elapsed : null, attempts: state.attempts, correct: state.correct,
+    difficulty: settings.difficulty, lives: state.remainingLives, custom: Boolean(settings.pack) });
   show(`
     <section class="panel results">
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <h1 class="screen-title ${win ? 'success' : 'danger'}" tabindex="-1">${win ? 'VICTORY!' : 'GAME OVER'}</h1>
       <p>${state.outcome === 'timeout' ? 'Time ran out. The answer was' : win ? 'You solved' : 'The answer was'}</p>
       <p id="answer" class="answer"></p>
+      ${unlocked ? `<p class="achievement-toast">${unlocked} achievement${unlocked === 1 ? '' : 's'} unlocked</p>` : ''}
       <dl class="stats">
         <div><dt>TIME</dt><dd>${state.elapsed.toFixed(1)}s</dd></div>
         <div><dt>ACCURACY</dt><dd>${state.accuracy === null ? '—' : `${state.accuracy}%`}</dd></div>
@@ -167,21 +237,31 @@ function results(state) {
       <button class="text-button" data-action="menu">← Main menu</button>
     </section>`);
   app.querySelector('#answer').textContent = state.answer;
-  drawArcade(app.querySelector('canvas'), settings.lives - state.remainingLives, settings.lives);
+  const canvas = app.querySelector('canvas');
+  drawArcade(canvas, win ? settings.lives : settings.lives - state.remainingLives, settings.lives, getCharacter());
+  react(canvas, win ? 'victory' : 'defeat');
 }
 
 function guess(action, value) {
-  renderRound(round.apply(action, value));
+  const feedback = round.apply(action, value);
+  if (['correct', 'incorrect', 'hint'].includes(feedback)) playSound(feedback);
+  renderRound(feedback);
 }
 
 app.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   const { action, letter } = button.dataset;
-  if (letter) guess('letter', letter);
+  if (letter && button.getAttribute('aria-disabled') !== 'true') guess('letter', letter);
+  if (action === 'settings') openSettings({ app, show, menu });
+  if (action === 'characters') openCharacters({ app, show, menu });
+  if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
-  if (action === 'duel' || action === 'party') openOnline({ app, show, menu, mode: action });
-  if (action === 'menu') menu();
+  if (action === 'duel' || action === 'party') void onlineRoute(action);
+  if (action === 'menu' && (!board || confirm('Abandon this solo round?'))) menu();
+  if (action === 'help') openHelp({ app, show, menu });
+  if (action === 'privacy') openPrivacy({ app, show, menu });
+  if (action === 'records') openRecords({ app, show, menu });
   if (action === 'replay') start();
   if (action === 'hint') guess('hint');
 });
@@ -192,6 +272,8 @@ app.addEventListener('submit', (event) => {
   if (event.target.id === 'setup') {
     Object.assign(settings, {
       category: data.get('category'),
+      pack: data.get('pack'),
+      mix: data.has('mix'),
       difficulty: data.get('difficulty'),
       lives: Number(data.get('lives')),
       seconds: Number(data.get('seconds')),
@@ -211,8 +293,8 @@ document.addEventListener('keydown', (event) => {
 });
 
 const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-if (/^[A-Z]{6}$/.test(invite) || sessionStorage.getItem('last-letter-session')) {
-  openOnline({ app, show, menu, mode: 'party', invite: /^[A-Z]{6}$/.test(invite) ? invite : '' });
+if (/^[A-Z]{6}$/.test(invite) || readStored(SESSION_KEY, 'sessionStorage')) {
+  void onlineRoute('party', /^[A-Z]{6}$/.test(invite) ? invite : '');
 } else {
   menu();
 }
