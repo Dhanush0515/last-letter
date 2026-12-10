@@ -198,6 +198,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       <p>Word selection ends in <strong data-deadline="${match.deadline}"></strong>.</p>
       ${match.canSet ? `<form id="online-secret" class="online-form">
         <label>Secret word<input name="value" type="password" data-preserve required maxlength="90" autocomplete="off"></label>
+        <label>Category<input name="category" data-preserve required maxlength="36"></label>
+        <label>Starting riddle<input name="riddle" data-preserve required maxlength="200"></label>
+        <label>Extra clue (optional)<input name="secondary" data-preserve maxlength="180"></label>
         <button class="online-button">Lock in word</button>
       </form>` : `<p>${match.submitted.includes(state.self) ? 'Secret word locked in.' : 'Waiting for the word setter.'}</p>`}`;
     if (match.phase === 'reading') return `${heading}${cards()}${readingDisplay(match.clue, match.deadline)}`;
@@ -354,7 +357,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const update = pack === 'current' ? { keep: true } : localPack ? { name: localPack.name, words: localPack.words } : null;
       send('settings', { settings, customPack: update && { ...update, mix: mix === 'yes' } });
     } else if (form.id === 'online-secret') {
-      send('word', { value: data.get('value') });
+      send('word', { entry: { answer: data.get('value'), category: data.get('category'),
+        riddle: data.get('riddle'), secondary: data.get('secondary') } });
     } else if (form.id === 'online-guess') {
       send('guess', { kind: 'word', value: data.get('value') });
       form.reset();

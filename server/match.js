@@ -1,8 +1,10 @@
+import { packEntries } from '../src/packs.js';
+import { validateEntry } from '../src/word-entries.js';
 import { clueFor, secondaryClue } from '../src/clues.js';
 import { randomInt } from 'node:crypto';
 import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
-import { answerKey, formatWord } from '../src/word-format.js';
+import { answerKey, wordAnswer } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
 import { DIFFICULTIES, WORD_PACKS, pickFrom } from '../src/words.js';
 
@@ -36,10 +38,10 @@ export class Match {
   constructor(settings, players, now = Date.now, customPack, previous) {
     this.settings = { ...settings };
     const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
-    this.pool = customPack?.mix
-      ? [...new Map([...builtIn, ...customPack.words].map((word) => [answerKey(word), word])).values()]
-      : customPack?.words ?? builtIn;
-    this.clueCategory = customPack && !customPack.mix ? customPack.name : settings.category;
+    const custom = packEntries(customPack, settings.difficulty);
+    this.pool = !custom.length ? builtIn : customPack.mix
+      ? [...new Map([...builtIn, ...custom].map((word) => [answerKey(wordAnswer(word)), word])).values()]
+      : custom;
     this.players = players;
     this.now = now;
     this.previous = previous;
@@ -69,11 +71,11 @@ export class Match {
 
   setWord(id, word, time = this.now()) {
     requireAction(this.canSet(id) && !this.words.has(id), 'You cannot submit a word now.');
-    word = typeof word === 'string' && word.length <= 90 ? formatWord(word) : '';
-    requireAction(/^[a-zA-Z '\-.,!?]+$/.test(word)
-      && answerKey(word).length >= 3 && word.trim().split(/\s+/).every((part) => part.length <= 32),
-    'Use 3–90 letters and basic punctuation, with up to 32 characters per word.');
-    this.words.set(id, word);
+    try {
+      this.words.set(id, validateEntry(word, { requireRiddle: true, maxAnswerLength: 90, minLetters: 3 }));
+    } catch (error) {
+      throw new ActionError(error.message);
+    }
     this.finishWordSelection(time);
   }
 
@@ -88,21 +90,22 @@ export class Match {
   prepareReading(time) {
     const { source, lives, clueMode, readingSeconds, mode } = this.settings;
     const fallback = pickFrom(this.pool, this.previous, secureRandom);
-    this.previous = fallback;
+    this.previous = wordAnswer(fallback);
     const sharedAnswer = this.words.get(this.setter) ?? fallback;
     this.spectator = source === 'players' && this.setter !== null && this.words.has(this.setter) ? this.setter : null;
     this.entries = this.players.filter(({ id }) => id !== this.spectator).map((player) => {
       const other = this.players.find(({ id }) => player.id !== id)?.id;
-      const answer = mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
-      const playerWord = mode === 'duel' ? this.words.has(other) : this.words.has(this.setter);
-      const clue = clueFor(answer, playerWord ? this.settings.category : this.clueCategory, clueMode);
+      const word = mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
+      const answer = wordAnswer(word);
+      const custom = typeof word === 'string' ? undefined : word;
+      const clue = clueFor(answer, custom?.category ?? this.settings.category, clueMode, custom);
       return {
-        player, answer, clue, secondary: secondaryClue(answer), secondaryRevealed: false,
+        player, answer, clue, secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
         lives, points: 0, correct: 0, attempts: 0, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.words.clear();
-    this.answer = this.shared ? sharedAnswer : null;
+    this.answer = this.shared ? wordAnswer(sharedAnswer) : null;
     this.revealed = new Map();
     this.phase = 'reading';
     this.readingDeadline = time + readingSeconds * 1000;

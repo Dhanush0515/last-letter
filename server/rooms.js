@@ -265,7 +265,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               break;
             case 'word':
               requireAction(current, 'That round is closed.');
-              match.setWord(player.id, input.value, time);
+              match.setWord(player.id, input.entry, time);
               break;
             case 'guess':
               requireAction(current, 'That round is closed.');

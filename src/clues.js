@@ -43,9 +43,10 @@ export function secondaryClue(answer) {
   return Object.hasOwn(writtenClues, answerKey(answer)) ? writtenClues[answerKey(answer)][1] : null;
 }
 
-export function clueFor(answer, category, mode) {
+export function clueFor(answer, category, mode, custom) {
+  const riddle = custom?.riddle ?? (Object.hasOwn(writtenClues, answerKey(answer)) ? writtenClues[answerKey(answer)][0] : riddles.get(answerKey(answer))) ?? spellingRiddle(answer);
   return {
-    category: mode === 'riddle' ? null : category,
-    riddle: mode === 'category' ? null : (Object.hasOwn(writtenClues, answerKey(answer)) ? writtenClues[answerKey(answer)][0] : riddles.get(answerKey(answer))) ?? spellingRiddle(answer),
+    category: mode === 'riddle' && !(custom && !custom.riddle) ? null : category,
+    riddle: mode === 'category' ? null : custom ? custom.riddle ?? null : riddle,
   };
 }

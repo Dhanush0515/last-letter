@@ -10,9 +10,9 @@ import { applyDisplay } from './preferences.js';
 import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
-import { answerKey } from './word-format.js';
+import { answerKey, wordAnswer } from './word-format.js';
 import { openPacks } from './pack-screen.js';
-import { escapeHtml, getPacks, packOptions } from './packs.js';
+import { escapeHtml, getPacks, packEntries, packOptions } from './packs.js';
 import './style.css';
 import { ALPHABET, createRound } from './round.js';
 import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
@@ -126,11 +126,16 @@ function configure() {
 function start() {
   const pack = getPacks().find(({ id }) => id === settings.pack);
   const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
-  const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
-  previous = pickFrom(pool, previous);
+  const customWords = packEntries(pack, settings.difficulty);
+  const pool = !customWords.length ? builtIn : settings.mix
+    ? [...new Map([...builtIn, ...customWords].map((word) => [answerKey(wordAnswer(word)), word])).values()]
+    : customWords;
+  const entry = pickFrom(pool, previous);
+  previous = wordAnswer(entry);
   soloId = localId();
-  const category = pack && !settings.mix ? pack.name : settings.category;
-  const clue = clueFor(previous, category, settings.clueMode);
+  const custom = typeof entry === 'string' ? undefined : entry;
+  const clue = clueFor(previous, custom?.category ?? settings.category, settings.clueMode, custom);
+  const secondary = custom ? custom.secondary : secondaryClue(previous);
   const startedAt = now() + settings.readingSeconds * 1000;
   show(`<section class="panel">
     <button class="text-button" data-action="menu">← Main menu</button>
@@ -141,16 +146,15 @@ function start() {
   const countdown = app.querySelector('[data-reading-clock]');
   const tick = () => {
     const remaining = startedAt - now();
-    if (remaining <= 0) beginSolo(clue, startedAt);
+    if (remaining <= 0) beginSolo(clue, secondary, startedAt);
     else updateReadingClock(countdown, remaining);
   };
   clock = setInterval(tick, 100);
   tick();
 }
 
-function beginSolo(clue, startedAt) {
+function beginSolo(clue, secondary, startedAt) {
   playSound('start');
-  const secondary = secondaryClue(previous);
   round = createRound({ ...settings, answer: previous, secondary }, { now, startedAt });
   show(`
     <section class="panel">

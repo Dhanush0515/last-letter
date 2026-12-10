@@ -5,6 +5,16 @@ import { io as connect } from 'socket.io-client';
 import { createArcade } from '../server/index.js';
 import { independentScore } from '../server/match.js';
 
+const submittedWords = {
+  'Secret Alpha': 'I go first in a hidden sequence.',
+  'Private Beta': 'I follow the first trial while the doors are still shut.',
+  Cocoa: 'I begin in a pod and end up warming cold hands.',
+  Banana: 'I travel in a bunch and wear a peel with its own handle.',
+  Apple: 'I wear a thin jacket and hide a tiny star at my center.',
+  Lantern: 'Carry me through the dark and I make a little island of light.',
+};
+const playerWord = (answer) => ({ entry: { answer, category: 'General English', riddle: submittedWords[answer] } });
+
 async function arcade(t, options = {}) {
   let time = 10_000;
   const { http, io } = await createArcade({ roomOptions: { now: () => time, tickMs: 10, ...options } });
@@ -116,11 +126,11 @@ test('1v1 private player submissions, synchronized rounds, scoring, and rematche
   const players = await room('duel');
   const [host, guest] = players;
   await setup(players, { rounds: 3, source: 'players', lives: 4, seconds: 30 });
-  await host.ok('word', { value: 'Secret Alpha' });
+  await host.ok('word', playerWord('Secret Alpha'));
   await host.reject('word', { value: 'Replacement' }, /cannot/i);
   await guest.until(({ match }) => match.submitted.length === 1);
   assert(!JSON.stringify(guest.state).includes('Secret Alpha'));
-  await guest.ok('word', { value: 'Private Beta' });
+  await guest.ok('word', playerWord('Private Beta'));
   await finishReading(players);
   assert.equal(host.state.match.deadline, guest.state.match.deadline);
   for (const player of players) {
@@ -162,7 +172,7 @@ test('independent party players share an answer and keep guesses and progress pr
   const players = await room('independent', 3);
   const [setter, first, second] = players;
   await setup(players, { source: 'players', rounds: 1, hints: false });
-  await setter.ok('word', { value: 'Cocoa' });
+  await setter.ok('word', playerWord('Cocoa'));
   await finishReading(players);
   assert.equal(setter.state.match.spectator, true);
   await setter.reject('guess', { kind: 'word', value: 'Cocoa' }, /spectating/i);
@@ -185,7 +195,7 @@ test('shared-board race awards one reveal for simultaneous guesses and rejects r
   const players = await room('shared', 3);
   const [setter, first, second] = players;
   await setup(players, { source: 'players', rounds: 1, lives: 4 });
-  await setter.ok('word', { value: 'Banana' });
+  await setter.ok('word', playerWord('Banana'));
   await finishReading(players);
   const move = (player, kind, value) => player.ok('guess', { kind, value });
   const outcomes = await Promise.all([move(first, 'letter', 'A'), move(second, 'letter', 'A')]);
@@ -400,7 +410,7 @@ test('simultaneous final words award one completion and a reconnect preserves fi
   const players = await room('shared', 3);
   const [host, first, second] = players;
   await setup(players, { source: 'players', rounds: 1 });
-  await host.ok('word', { value: 'Cocoa' });
+  await host.ok('word', playerWord('Cocoa'));
   await finishReading(players);
   const answers = await Promise.all([first, second].map((player) => player.send('guess', { kind: 'word', value: 'Cocoa' })));
   assert.equal(answers.filter(({ ok }) => ok).length, 1);
@@ -534,8 +544,8 @@ test('duel displays the assigned private riddle and reconnect preserves both pha
   const { room, setup, advance, client } = await arcade(t);
   const [host, guest] = await room('duel');
   await setup([host, guest], { source: 'players', clueMode: 'riddle', readingSeconds: 5, seconds: 60 });
-  await host.ok('word', { value: 'Apple' });
-  await guest.ok('word', { value: 'Lantern' });
+  await host.ok('word', playerWord('Apple'));
+  await guest.ok('word', playerWord('Lantern'));
   const first = await host.until(({ match }) => match.phase === 'reading');
   const second = await guest.until(({ match }) => match.phase === 'reading');
   assert.match(first.match.clue.riddle, /island of light/);
@@ -571,7 +581,10 @@ for (const mode of ['duel', 'independent', 'turn', 'shared']) {
   test(`${mode} keeps extra clues private and charges only one simultaneous hint`, async (t) => {
     const { room, setup, client } = await arcade(t);
     const [host, guest] = await room(mode);
-    await host.ok('settings', { settings: {}, customPack: { name: 'Clue pack', words: ['Apple', 'Lantern'], mix: false } });
+    await host.ok('settings', { settings: {}, customPack: { name: 'Clue pack', words: [
+      { ...playerWord('Apple').entry, secondary: 'Some varieties are pressed into cider.' },
+      { ...playerWord('Lantern').entry, secondary: 'A frame protects the flame.' },
+    ], mix: false } });
     await setup([host, guest], { rounds: 1, seconds: 30 });
     assert.equal(host.state.match.extraClueAvailable, true);
     assert.equal(host.state.match.secondary, null);
@@ -592,3 +605,24 @@ for (const mode of ['duel', 'independent', 'turn', 'shared']) {
     assert.equal(replacement.state.match.hint, false);
   });
 }
+
+test('player-selected words require category and riddle and reject a clue containing the answer', async (t) => {
+  const { room, setup } = await arcade(t);
+  const [host, guest] = await room('duel');
+  await setup([host, guest], { source: 'players' });
+  await host.reject('word', { entry: { answer: 'Apple' } }, /category and a starting riddle/i);
+  await host.reject('word', { entry: { answer: 'Apple', category: 'Fruit', riddle: 'Pick an apple.' } }, /contains the answer/i);
+  await host.ok('word', { entry: { answer: 'Apple', category: 'Fruit', riddle: 'A hidden star grows underneath my jacket.' } });
+  await guest.until(({ match }) => match.submitted.length === 1);
+});
+
+test('legacy custom entries use category-only and keep the letter hint available', async (t) => {
+  const { room, setup } = await arcade(t);
+  const [host, guest] = await room('duel');
+  await host.ok('settings', { settings: {}, customPack: { name: 'Old pack', words: ['Apple', 'Lantern'], mix: false } });
+  await setup([host, guest], { clueMode: 'riddle' });
+  assert.deepEqual(guest.state.match.clue, { category: 'Old pack', riddle: null });
+  assert.equal(guest.state.match.extraClueAvailable, false);
+  assert.equal((await guest.ok('guess', { kind: 'hint', value: 'clue' })).feedback, 'unavailable');
+  assert.equal((await guest.ok('guess', { kind: 'hint', value: 'letter' })).feedback, 'hint');
+});
