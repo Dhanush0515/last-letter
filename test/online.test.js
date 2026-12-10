@@ -188,6 +188,7 @@ test('shared-board race awards one reveal for simultaneous guesses and rejects r
   assert.equal((await move(second, 'word', 'wrong')).feedback, 'incorrect');
   assert.equal((await move(second, 'word', 'Wrong!!')).feedback, 'repeat');
   await move(first, 'hint');
+  assert.equal((await move(first, 'hint')).feedback, 'unavailable');
   await move(second, 'word', 'Banana');
   const { match } = await setter.until(({ match }) => match.phase === 'final');
   assert.equal(match.report.reduce((sum, row) => sum + row.points, 0), 500);
@@ -304,7 +305,8 @@ test('six players can complete a shared race on a private pack and rematch witho
   assert.equal(match.performance.correct, 1);
   assert.equal(match.performance.attempts, match.report[0].answer === words[0] ? 2 : 3);
   await host.until(({ match }) => match.phase === 'final');
-  await host.ok('rematch');
+  const rematchRequests = await Promise.all([host.send('rematch'), host.send('rematch')]);
+  assert.equal(rematchRequests.filter(({ ok }) => ok).length, 1);
   await host.until(({ match: current }) => current.phase === 'play' && current.matchId !== match.matchId);
   advance(30_000);
   const next = await host.until(({ match }) => match.phase === 'final');
@@ -415,7 +417,7 @@ test('a guess at the deadline cannot score even when its payload suggests an ear
   assert(match.totals.every(({ points }) => points === 0));
 });
 
-test('a departed setter is skipped and simultaneous start and rematch requests change state once', async (t) => {
+test('a departed setter is skipped and simultaneous start requests change state once', async (t) => {
   const { room, advance } = await arcade(t);
   const players = await room('turn', 3);
   const [host, first, second] = players;
@@ -459,4 +461,15 @@ test('the safety deadline completes untimed online rounds', async (t) => {
   advance(15 * 60_000);
   const { match } = await players[0].until(({ match }) => match.phase === 'final');
   assert(match.report.every(({ outcome }) => outcome === 'timeout'));
+});
+
+test('oversized application packets are rejected by the socket transport', async (t) => {
+  const { url } = await arcade(t);
+  const socket = connect(url, { transports: ['websocket'], reconnection: false, forceNew: true });
+  t.after(() => socket.disconnect());
+  await once(socket, 'connect', { signal: AbortSignal.timeout(2000) });
+  const disconnected = once(socket, 'disconnect', { signal: AbortSignal.timeout(2000) });
+  socket.emit('room:action', { action: 'create', sequence: 1, name: 'Z'.repeat(17 * 1024), avatar: 'ghost' });
+  await disconnected;
+  assert.equal(socket.connected, false);
 });
