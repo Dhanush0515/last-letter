@@ -1,3 +1,6 @@
+import { readJSON, writeStored } from './browser-storage.js';
+import { MODES } from './online-options.js';
+
 const KEY = 'last-letter-records';
 const initial = () => ({ games: 0, wins: 0, losses: 0, bestScore: 0, fastest: null,
   attempts: 0, correct: 0, soloStreak: 0, bestSoloStreak: 0, unlocked: [], recent: [] });
@@ -24,9 +27,25 @@ export const ACHIEVEMENTS = [
   ['six', 'Full House', 'Finish a six-player match.', (_stats, game) => game.players === 6],
 ];
 
+const nonNegative = (value) => Number.isFinite(value) && value >= 0;
+
 export function records() {
-  try { return { ...initial(), ...JSON.parse(localStorage.getItem(KEY)) }; }
-  catch { return initial(); }
+  const saved = readJSON(KEY);
+  const stats = initial();
+  for (const key of ['games', 'wins', 'losses', 'bestScore', 'attempts', 'correct', 'soloStreak', 'bestSoloStreak']) {
+    if (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0) stats[key] = saved[key];
+  }
+  stats.correct = Math.min(stats.correct, stats.attempts);
+  if (nonNegative(saved?.fastest)) stats.fastest = saved.fastest;
+  if (Array.isArray(saved?.unlocked)) {
+    stats.unlocked = ACHIEVEMENTS.map(([id]) => id).filter((id) => saved.unlocked.includes(id));
+  }
+  if (Array.isArray(saved?.recent)) {
+    stats.recent = saved.recent.slice(0, 20).filter((game) => game && typeof game.id === 'string' &&
+      typeof game.mode === 'string' && (game.mode === 'solo' || Object.hasOwn(MODES, game.mode)) &&
+      typeof game.won === 'boolean' && nonNegative(game.date) && Number.isSafeInteger(game.score) && game.score >= 0);
+  }
+  return stats;
 }
 
 export function addRecord(stats, game) {
@@ -47,9 +66,6 @@ export function addRecord(stats, game) {
 export function record(game) {
   const current = records();
   const next = addRecord(current, { ...game, date: Date.now() });
-  if (current !== next) {
-    try { localStorage.setItem(KEY, JSON.stringify(next)); }
-    catch { /* Play continues if browser storage is unavailable. */ }
-  }
+  if (current !== next) writeStored(KEY, JSON.stringify(next));
   return next.unlocked.length - current.unlocked.length;
 }

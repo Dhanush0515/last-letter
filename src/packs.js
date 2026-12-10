@@ -1,3 +1,4 @@
+import { readJSON, writeStored } from './browser-storage.js';
 import { answerKey, formatWord } from './word-format.js';
 
 export const PACK_LIMIT = 80;
@@ -36,15 +37,22 @@ export function parsePack(text, name, json) {
 }
 
 export function getPacks() {
-  try {
-    return JSON.parse(localStorage.getItem(KEY)) ?? [];
-  } catch {
-    return [];
+  const stored = readJSON(KEY);
+  if (!Array.isArray(stored)) return [];
+  const packs = [];
+  const ids = new Set();
+  for (const pack of stored.slice(0, 30)) {
+    if (typeof pack?.id !== 'string' || !/^[a-f0-9-]{32,36}$/.test(pack.id) || ids.has(pack.id)) continue;
+    try {
+      packs.push({ ...validatePack(pack), id: pack.id });
+      ids.add(pack.id);
+    } catch { /* Skip malformed entries without hiding other packs. */ }
   }
+  return packs;
 }
 
 export function writePacks(packs) {
-  localStorage.setItem(KEY, JSON.stringify(packs));
+  writeStored(KEY, JSON.stringify(packs));
 }
 
 export function escapeHtml(value) {

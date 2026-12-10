@@ -1,3 +1,5 @@
+import { readStored, writeStored } from './browser-storage.js';
+
 export const CHARACTERS = {
   classic: { name: 'Classic', color: '#f7e9d8', trim: '#ffe17e', head: ['..####..', '.#....#.', '#......#', '#.o..o.#', '#......#', '.#.oo.#.', '..####..'] },
   knight: { name: 'Knight', color: '#88a8d6', trim: '#ffca55', head: ['....+...', '..##+...', '.#####..', '########', '##oooo##', '########', '..####..'] },
@@ -12,11 +14,11 @@ export const CHARACTERS = {
 const KEY = 'last-letter-character';
 export const validCharacter = (id) => typeof id === 'string' && Object.hasOwn(CHARACTERS, id);
 export function getCharacter() {
-  const id = localStorage.getItem(KEY);
+  const id = readStored(KEY);
   return validCharacter(id) ? id : 'classic';
 }
 export function saveCharacter(id) {
-  if (validCharacter(id)) localStorage.setItem(KEY, id);
+  if (validCharacter(id)) writeStored(KEY, id);
 }
 export function characterOptions(selected = getCharacter()) {
   return Object.entries(CHARACTERS).map(([id, { name }]) =>

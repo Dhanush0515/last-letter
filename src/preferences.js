@@ -1,18 +1,30 @@
+import { readJSON, writeStored } from './browser-storage.js';
+import { AVATARS } from './online-options.js';
+
 const KEY = 'last-letter-preferences';
 const defaults = { crt: true, reducedMotion: false, effects: true, master: 65, music: false, musicVolume: 35,
   nickname: '', avatar: 'ghost' };
 
-export function preferences() {
-  try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) };
-  } catch {
-    return { ...defaults };
+function validated(input) {
+  const next = { ...defaults };
+  for (const key of ['crt', 'reducedMotion', 'effects', 'music']) {
+    if (typeof input?.[key] === 'boolean') next[key] = input[key];
   }
+  for (const key of ['master', 'musicVolume']) {
+    if (Number.isFinite(input?.[key])) next[key] = Math.min(100, Math.max(0, Math.round(input[key])));
+  }
+  if (typeof input?.nickname === 'string') next.nickname = input.nickname.replace(/[\p{C}<>]/gu, '').slice(0, 20);
+  if (AVATARS.includes(input?.avatar)) next.avatar = input.avatar;
+  return next;
+}
+
+export function preferences() {
+  return validated(readJSON(KEY));
 }
 
 export function updatePreferences(changes) {
-  const next = { ...preferences(), ...changes };
-  localStorage.setItem(KEY, JSON.stringify(next));
+  const next = validated({ ...preferences(), ...changes });
+  writeStored(KEY, JSON.stringify(next));
   return next;
 }
 

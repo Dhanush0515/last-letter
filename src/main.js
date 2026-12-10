@@ -1,3 +1,4 @@
+import { localId, readStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
 import { independentScore } from './scoring.js';
@@ -118,7 +119,7 @@ function start() {
   const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
   const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
   previous = pickFrom(pool, previous);
-  soloId = crypto.randomUUID();
+  soloId = localId();
   playSound('start');
   round = createRound({ ...settings, answer: previous });
   show(`
@@ -130,7 +131,7 @@ function start() {
         <span id="lives"></span><span id="timer"></span>
       </div>
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
-      <div id="word" class="word"></div>
+      <div id="word" class="word" role="img"></div>
       <p id="feedback" class="feedback" role="status">Select a letter or type on your keyboard.</p>
       <div class="keyboard" aria-label="Letter keyboard">${keyboard.map((row) => `
         <div class="key-row">${[...row].map((key) => `<button class="key" data-letter="${key}">${key}</button>`).join('')}</div>
@@ -196,7 +197,7 @@ function renderRound(feedback) {
   board.word.innerHTML = state.tiles.map((tile) => {
     if (tile === ' ') return '|';
     const status = tile === null ? 'hidden' : state.letters[tile] ?? 'punctuation';
-    return `<span class="tile ${status}">${tile === '&' ? '&amp;' : tile ?? ''}</span>`;
+    return `<span class="tile ${status}">${escapeHtml(tile)}</span>`;
   }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
   if (feedback) {
     board.feedback.textContent = feedbackText[feedback];
@@ -205,7 +206,7 @@ function renderRound(feedback) {
   board.hint.disabled = !state.hintAvailable;
   for (const key of board.keys) {
     const status = state.letters[key.dataset.letter];
-    key.disabled = Boolean(status);
+    key.setAttribute('aria-disabled', String(Boolean(status)));
     if (status) key.dataset.status = status;
   }
   updateClock(state);
@@ -248,7 +249,7 @@ app.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   const { action, letter } = button.dataset;
-  if (letter) guess('letter', letter);
+  if (letter && button.getAttribute('aria-disabled') !== 'true') guess('letter', letter);
   if (action === 'settings') openSettings({ app, show, menu });
   if (action === 'characters') openCharacters({ app, show, menu });
   if (action === 'packs') openPacks({ app, show, menu });
@@ -288,7 +289,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-if (/^[A-Z]{6}$/.test(invite) || sessionStorage.getItem('last-letter-session')) {
+if (/^[A-Z]{6}$/.test(invite) || readStored(SESSION_KEY, 'sessionStorage')) {
   void onlineRoute('party', /^[A-Z]{6}$/.test(invite) ? invite : '');
 } else {
   menu();

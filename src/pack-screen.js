@@ -1,3 +1,4 @@
+import { localId } from './browser-storage.js';
 import { escapeHtml, FILE_LIMIT, PACK_LIMIT, getPacks, parsePack, writePacks } from './packs.js';
 
 export function openPacks({ app, show, menu }) {
@@ -33,7 +34,7 @@ export function openPacks({ app, show, menu }) {
       event.preventDefault();
       const data = new FormData(event.target);
       try {
-        const updated = { ...parsePack(data.get('words'), data.get('name'), false), id: selected ?? crypto.randomUUID() };
+        const updated = { ...parsePack(data.get('words'), data.get('name'), false), id: selected ?? localId() };
         if (!selected && packs.length >= 30) throw new Error('Delete an existing pack before adding another (limit 30).');
         writePacks(selected ? packs.map((item) => item.id === selected ? updated : item) : [...packs, updated]);
         selected = updated.id;

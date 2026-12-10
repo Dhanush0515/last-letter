@@ -13,7 +13,7 @@
   --green: #8be3a6;
   --red: #ff8294;
   --lavender: #ba9df0;
-  --muted: #929bb5;
+  --muted: #a5afc9;
   --pixel: Arcade, 'Courier New', monospace;
   font-family: 'Courier New', monospace;
   background: var(--bg);
@@ -311,7 +311,7 @@ body {
   .arcade-art::after { animation: particles 3.2s steps(5) infinite alternate; }
   .last-life-stage { animation: danger-glow 1s ease-in-out infinite alternate; }
   @keyframes title-in { from { opacity: .3; transform: translateY(5px); } }
-  @keyframes screen-in { from { opacity: .72; transform: translateY(3px); } }
+  @keyframes screen-in { from { transform: translateY(3px); } }
   @keyframes particles { from { opacity: .28; transform: translateY(4px); } to { opacity: .9; transform: translateY(-4px); } }
   @keyframes danger-glow { to { box-shadow: inset 0 0 18px #c14d782e; } }
 }
@@ -347,3 +347,10 @@ body {
   .guide, .achievement-list { grid-template-columns: 1fr; }
   .record-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+.screen-title { overflow-wrap: anywhere; }
+.key[aria-disabled="true"] { cursor: default; }
+.key[aria-disabled="true"]:active { transform: none; }
+.key[aria-disabled="true"]:focus-visible { outline-offset: 2px; }
+.settings label { min-width: 0; }
+.settings select { width: 100%; }

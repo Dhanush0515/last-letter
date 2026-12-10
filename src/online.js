@@ -1,3 +1,4 @@
+import { readStored, writeStored, SESSION_KEY } from './browser-storage.js';
 import { preferences, updatePreferences } from './preferences.js';
 import { record } from './player-records.js';
 import { playSound } from './audio.js';
@@ -9,7 +10,6 @@ import { CATEGORIES, DIFFICULTIES } from './words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
 
-const SESSION = 'last-letter-session';
 const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const options = (values, selected, label = (value) => value) => values.map((value) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
@@ -27,6 +27,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   let lastScreen;
   let closed = false;
   let warnedDeadline;
+  let justResumed = false;
   let matchAwards = 0;
   let changedLives = new Set();
 
@@ -35,7 +36,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function clock() {
     for (const node of root.querySelectorAll('[data-deadline]')) {
-      const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - Date.now() - offset) / 1000));
+      const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - performance.now() - offset) / 1000));
       node.classList.toggle('danger', seconds <= 10);
       if (node.hasAttribute('data-round-clock') && seconds > 0 && seconds <= 10 && warnedDeadline !== node.dataset.deadline) {
         warnedDeadline = node.dataset.deadline;
@@ -68,17 +69,20 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       if (closed || pending !== request) return;
       pending = undefined;
       if (error) return message('The server did not respond. Try again.');
-      if (response.token) sessionStorage.setItem(SESSION, response.token);
+      if (response.token) writeStored(SESSION_KEY, response.token, 'sessionStorage');
       if (!response.ok) {
         if (action === 'resume') {
-          sessionStorage.removeItem(SESSION);
+          writeStored(SESSION_KEY, null, 'sessionStorage');
           state = null;
           render();
         }
         return message(response.error);
       }
       if (action === 'leave') exit();
-      else if (action === 'resume') message('Reconnected. Your room is restored.');
+      else if (action === 'resume') {
+        justResumed = true;
+        message('Reconnected. Your room is restored.');
+      }
       else if (response.feedback) {
         if (['correct', 'incorrect', 'hint'].includes(response.feedback)) playSound(response.feedback);
         message(messages[response.feedback] ?? '');
@@ -95,7 +99,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function exit() {
     closed = true;
-    sessionStorage.removeItem(SESSION);
+    writeStored(SESSION_KEY, null, 'sessionStorage');
     if (invite) history.replaceState(null, '', location.pathname);
     clearInterval(timer);
     document.removeEventListener('keydown', onKey);
@@ -173,7 +177,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Mix with built-in category<select name="mix">${options(['no', 'yes'], state.customPack?.mix ? 'yes' : 'no')}</select></label>` : ''}
         </fieldset>
         ${!host && state.customPack ? `<p>Custom pack: ${escapeHtml(state.customPack.name)} · ${state.customPack.count} entries${state.customPack.mix ? ' + built-in category' : ''}</p>` : ''}
-        ${host ? '<button class="online-button" type="submit">Save settings</button>' : ''}
+        ${host ? '<button class="online-button" id="save-room-settings" type="submit">Save settings</button>' : ''}
       </form>
       <div class="online-buttons">
         <button class="primary" data-online="ready">${ready ? 'Unready' : 'Ready'}</button>
@@ -202,14 +206,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
         !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
       <div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
-      <div class="word" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
+      <div class="word" role="img" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
       <div class="keyboard" aria-label="Letter keyboard">${keys.map((row) => `<div class="key-row">${[...row].map((letter) =>
-        `<button class="key" data-online="letter" data-letter="${letter}" ${disabled || match.letters[letter] ? 'disabled' : ''}
+        `<button class="key" data-online="letter" data-letter="${letter}" ${disabled ? 'disabled' : ''} aria-disabled="${Boolean(match.letters[letter])}"
           data-status="${match.letters[letter] ?? ''}">${letter}</button>`).join('')}</div>`).join('')}</div>
       <div class="game-actions"><form id="online-guess">
         <label class="visually-hidden" for="online-word">Full word guess</label>
         <input id="online-word" data-preserve name="value" required maxlength="100" placeholder="Guess the word" autocomplete="off" ${disabled ? 'disabled' : ''}>
-        <button ${disabled ? 'disabled' : ''}>GUESS</button>
+        <button id="online-guess-submit" ${disabled ? 'disabled' : ''}>GUESS</button>
       </form><button data-online="hint" ${disabled || !match.hint ? 'disabled' : ''}>HINT · −1 LIFE</button></div>`;
   }
 
@@ -239,7 +243,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const same = screen === lastScreen;
     const oldActive = document.activeElement;
     const active = root.contains(oldActive) ? oldActive : null;
-    const focusKey = active?.name || active?.dataset.online;
+    const focusKey = active?.id || active?.name || active?.dataset.online;
     const formValues = same ? new Map([...root.querySelectorAll('[data-preserve], #online-settings select')].map((field) => [field.name, field.value])) : new Map();
     const host = state?.host === state?.self;
     root.innerHTML = `<button class="text-button" data-online="leave">← ${state ? 'Leave room' : 'Main menu'}</button>
@@ -251,9 +255,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (!same) root.querySelector('h1').focus();
     else if (focusKey) {
       const target = [...root.querySelectorAll('button, input, select')].find((field) =>
-        (field.name || field.dataset.online) === focusKey && field.dataset.letter === active.dataset.letter &&
+        (field.id || field.name || field.dataset.online) === focusKey && field.dataset.letter === active.dataset.letter &&
         field.dataset.player === active.dataset.player && !field.disabled);
-      target?.focus({ preventScroll: true });
+      (target ?? root.querySelector('h1')).focus({ preventScroll: true });
       if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
     }
     const stage = root.querySelector('.online-stage canvas');
@@ -277,7 +281,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   root.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-online]');
-    if (!button) return;
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
     const action = button.dataset.online;
     if (action === 'leave') {
       if (state?.match && state.match.phase !== 'final' && !confirm('Leave this room and abandon the match?')) return;
@@ -345,20 +349,22 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   }
 
   socket.on('connect', () => {
-    const token = sessionStorage.getItem(SESSION);
+    const token = readStored(SESSION_KEY, 'sessionStorage');
     if (token) send('resume', { token });
     else message('');
   });
-  socket.on('disconnect', () => {
+  socket.on('disconnect', (reason) => {
     pending = undefined;
-    message('Connection lost. Reconnecting…');
+    if (reason === 'io server disconnect' && !state) message('Connection idle. Select Create room or Join room to reconnect.');
+    else message('Connection lost. Reconnecting…');
   });
-  socket.on('connect_error', () => message('Connecting to the arcade…'));
+  socket.on('connect_error', () => message('The arcade server is unavailable. Retrying…'));
   socket.on('room:state', (next) => {
     if (state && next.players.some(({ id }) => !state.players.some((player) => player.id === id))) playSound('join');
     if (state && next.match && next.match.matchId !== state.match?.matchId) playSound('start');
     if (next.host !== state?.host || JSON.stringify([next.settings, next.customPack]) !== JSON.stringify([state?.settings, state?.customPack])) lastScreen = null;
-    if (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId) feedback = '';
+    if (!justResumed && (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId)) feedback = '';
+    justResumed = false;
     const previousLives = new Map(state?.match?.progress?.map(({ id, lives }) => [id, lives]));
     changedLives = new Set(next.match?.progress?.filter(({ id, lives }) => lives < previousLives.get(id)).map(({ id }) => id));
     if (next.match?.matchId !== state?.match?.matchId) matchAwards = 0;
@@ -368,12 +374,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         score: standing.points, players: next.players.length, ...next.match.performance }));
     }
     state = next;
-    offset = state.serverTime - Date.now();
+    offset = state.serverTime - performance.now();
     render();
   });
   socket.on('room:closed', (reason) => {
     state = null;
-    sessionStorage.removeItem(SESSION);
+    writeStored(SESSION_KEY, null, 'sessionStorage');
     render();
     message(reason);
   });
