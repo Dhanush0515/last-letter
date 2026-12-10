@@ -57,8 +57,8 @@ if (process.argv[2] === '--worker') {
     assert(response.ok, response.error);
     return response;
   }
-  async function until(predicate) {
-    const deadline = performance.now() + 3000;
+  async function until(predicate, waitMs = 3000) {
+    const deadline = performance.now() + waitMs;
     while (!predicate()) {
       assert(performance.now() < deadline, 'Room did not reach the expected state.');
       await wait(10);
@@ -73,12 +73,12 @@ if (process.argv[2] === '--worker') {
       const host = await member(url, 0);
       const players = [host, ...await Promise.all(Array.from({ length: width - 1 }, (_, index) => member(url, index + 1, host)))];
       await until(() => host.state.players.length === width);
-      await action(host, 'settings', { settings: { lives: 10, rounds: 1 },
+      await action(host, 'settings', { settings: { lives: 10, rounds: 1, readingSeconds: 5 },
         customPack: { name: 'Load fixture', words: ['Cocoa', 'Booth'], mix: false } });
       await Promise.all(players.map((client) => action(client, 'ready', { ready: true })));
       await until(() => host.state.players.every(({ ready }) => ready));
       await action(host, 'start');
-      await until(() => players.every(({ state }) => state.match?.phase === 'play'));
+      await until(() => players.every(({ state }) => state.match?.phase === 'play'), 8000);
       return players;
     }));
     const latencies = [];

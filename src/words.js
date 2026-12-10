@@ -1,7 +1,7 @@
 import { original } from './dictionary/original.js';
 import { topics } from './dictionary/topics.js';
 import { english } from './dictionary/english.js';
-import { answerKey, formatWord } from './word-format.js';
+import { answerKey, formatWord, wordAnswer } from './word-format.js';
 
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Nightmare'];
 export const MIXED_CATEGORY = 'Mixed Categories';
@@ -33,7 +33,7 @@ export const CATEGORIES = Object.keys(WORD_PACKS);
 
 export function pickFrom(pool, previous, random = Math.random) {
   const key = previous && answerKey(previous);
-  const alternatives = pool.filter((word) => answerKey(word) !== key);
+  const alternatives = pool.filter((word) => answerKey(wordAnswer(word)) !== key);
   const available = alternatives.length ? alternatives : pool;
   return available[Math.floor(random() * available.length)];
 }

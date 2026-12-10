@@ -7,3 +7,6 @@ export function formatWord(value) {
 export function answerKey(value) {
   return formatWord(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
+
+
+export const wordAnswer = (entry) => typeof entry === 'string' ? entry : entry.answer;

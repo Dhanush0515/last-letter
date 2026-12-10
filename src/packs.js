@@ -1,5 +1,6 @@
 import { readJSON, writeStored } from './browser-storage.js';
-import { answerKey, formatWord } from './word-format.js';
+import { validateEntry } from './word-entries.js';
+import { answerKey } from './word-format.js';
 
 export const PACK_LIMIT = 80;
 export const FILE_LIMIT = 12_000;
@@ -13,20 +14,46 @@ export function validatePack(input) {
   }
   const seen = new Set();
   const words = input.words.map((entry, index) => {
-    const word = typeof entry === 'string' && entry.length <= 90 ? formatWord(entry) : '';
-    const key = answerKey(word);
-    if (word.length > 60 || key.length < 2 || !/[a-z]/i.test(word) ||
-        !/^[a-z0-9 '",.!?&:;()\-]+$/i.test(word)) throw new Error(`Entry ${index + 1} needs letters and up to 60 characters.`);
+    let valid;
+    try { valid = validateEntry(entry); }
+    catch (error) { throw new Error(`Entry ${index + 1}: ${error.message}`); }
+    const key = answerKey(valid.answer);
     if (seen.has(key)) throw new Error(`Entry ${index + 1} duplicates an earlier answer.`);
     seen.add(key);
-    return word;
+    return typeof entry === 'string' ? valid.answer : valid;
   });
-  return { name, words };
+  const pack = { name, words };
+  enforcePackSize(JSON.stringify(pack));
+  return pack;
+}
+
+function enforcePackSize(text) {
+  if (new TextEncoder().encode(text).length > FILE_LIMIT) throw new Error('Word packs must be at most 12 KB.');
+}
+
+export function formatPackLine(entry) {
+  if (typeof entry === 'string') return entry;
+  return [entry.answer, entry.category, entry.difficulty, entry.riddle, entry.secondary].map((part) => part ?? '').join('\t');
+}
+
+export function parsePackLine(line) {
+  if (!line.includes('\t')) return line;
+  const parts = line.split('\t');
+  if (parts.length > 5) throw new Error('Use at most five tab-separated fields per entry.');
+  const [answer, category, difficulty, riddle, secondary] = parts;
+  return { answer, category, difficulty, riddle, secondary };
+}
+
+export function packEntries(pack, difficulty) {
+  return pack?.words.flatMap((value) => {
+    const entry = typeof value === 'string' ? { answer: value } : value;
+    return entry.difficulty && entry.difficulty !== difficulty ? [] : [{ category: pack.name, ...entry }];
+  }) ?? [];
 }
 
 export function parsePack(text, name, json) {
-  if (new TextEncoder().encode(text).length > FILE_LIMIT) throw new Error('Word pack files must be at most 12 KB.');
-  if (!json) return validatePack({ name, words: text.split(/\r?\n/).filter((line) => line.trim()) });
+  enforcePackSize(text);
+  if (!json) return validatePack({ name, words: text.split(/\r?\n/).filter((line) => line.trim()).map(parsePackLine) });
   let input;
   try {
     input = JSON.parse(text);

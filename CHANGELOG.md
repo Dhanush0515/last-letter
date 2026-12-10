@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-dev.0 — The Riddle Update (in development)
+
+- Added a synchronized, configurable reading phase, three clue display modes and a free riddle reveal with hover, touch and keyboard support.
+- Added a one-life choice between a private extra clue and a letter reveal, with one shared use per player per round.
+- Added rich TXT/JSON word packs and required categories and starting riddles for player-selected secret words.
+- Added 299 reviewed primary and secondary clue pairs. The remaining 1,803 built-in answers show their category while they await authored clues.
+
 ## 1.0.0
 
 - Added original pixel-art branding, a favicon, descriptive screen titles, and a social sharing image with deployment-aware URLs.

@@ -11,7 +11,8 @@ function screen({ app, show, menu }, title, markup) {
 
 export function openHelp(context) {
   screen(context, 'HOW TO PLAY', `<div class="guide">
-    <section><h2>Guess the answer</h2><p>Type a letter or tap a key. Correct guesses reveal every occurrence. A wrong letter or full-word guess costs a life. Repeating a guess is free. If enabled, a hint reveals a letter for one life while you have two or more left.</p></section>
+    <section><h2>Guess the answer</h2><p>Type a letter or tap a key. Correct guesses reveal every occurrence. A wrong letter or full-word guess costs a life. Repeating a guess is free. If enabled, spend one life to reveal a letter or an available extra clue. You can pick only one, and need at least two lives.</p></section>
+    <section><h2>Read the starting clue</h2><p>Each round starts with 5–10 seconds to read the category, riddle, or both. Guessing and the game timer start after the countdown. Revisit a riddle for free by hovering over the stars, tapping them, or activating them with the keyboard. An entry without a written riddle shows its category.</p></section>
     <section><h2>Solo</h2><p>Choose your category, difficulty, lives, and timer. Try a built-in category or a personal word pack. Solve the answer before your lives or time run out.</p></section>
     <section><h2>Online 1V1</h2><p>Start or join a two-player room. Race on separate boards with a computer word, or submit a secret word for each other.</p></section>
     <section><h2>Independent race</h2><p>Up to six players solve the same secret independently. Finishers rank ahead of other players; points and speed break round ties.</p></section>

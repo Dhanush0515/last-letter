@@ -1,6 +1,8 @@
 # Last Letter
 
-Last Letter v1.0.0 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+
+The Riddle Update is in development (`1.1.0-dev.0`). It has 299 complete built-in clue pairs. The 1,803 entries still awaiting both clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -20,7 +22,7 @@ Stop the developer server before running `npm start` on the same port. Both comm
 
 Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
-You can use one hint per round while you have at least two lives. It reveals a random hidden letter for one life. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
+You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
 
 ## Online rooms
 
@@ -31,7 +33,7 @@ Choose a guest name and pixel avatar. Create a room or join using an invitation 
 - **Turn-based** gives players one shared board. A valid action advances the turn. A connected player has 15 seconds to act before losing a life and passing the turn. Disconnected and eliminated players are skipped.
 - **Shared-board race** lets eligible players guess simultaneously on one board. The server credits the first accepted reveal.
 
-In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hints are optional, cost one life, and are available once per player per round while they have at least two lives. In the shared modes, everyone sees the hint and it awards no points. The server reveals answers in the round results only. Online rounds with the timer off have a 15-minute safety deadline.
+In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hosts can disable hints. Each eligible player may spend one life on an available extra clue or a letter reveal. In shared modes, revealed letters are visible to everyone and award no points. A purchased extra clue stays private to its buyer and remains visible to them on reconnect. The server reveals answers in the round results only. Online rounds with the timer off have a 15-minute safety deadline.
 
 ## Scoring
 
@@ -69,9 +71,9 @@ The dictionary combines curated themed lists and selected Princeton WordNet head
 
 ## Custom word packs
 
-Open **Word packs** from the main menu to create, edit, rename, delete, import, or export personal packs. TXT files use one answer per line. JSON accepts an array of answers or an object with `name` and `words`. Packs contain 2–80 distinct entries of up to 60 characters. Imports are limited to 12 KB.
+Open **Word packs** from the main menu to create, edit, rename, delete, import, or export personal packs. Legacy TXT packs use one answer per line, and legacy JSON arrays of strings still work. Rich TXT uses one row per answer with up to five tab-separated fields in order: answer, category, difficulty, starting riddle, extra clue. JSON accepts an array of answers or an object with `name` and `words`; each rich entry uses `answer`, `category`, `difficulty`, `riddle`, and `secondary`. Empty optional fields can be omitted. Packs contain 2–80 distinct answers of up to 60 characters, within the 12 KB pack limit.
 
-Select a pack in solo setup or as a private room host. A pack can replace the built-in category or mix with the configured difficulty. Custom entries are available at all difficulties. A room retains its server-side copy through host migration. Guests receive the pack name and count, with answers revealed only in the round results.
+Select a pack in solo setup or as a private room host. A pack can replace the built-in category or mix with the configured difficulty. Entries without a difficulty are available at all difficulties. If a pack has no entry for the chosen difficulty, the round draws from the selected built-in category. The editor lists missing clues and lets you add them; legacy entries show their category and retain only the letter hint. A room retains its server-side copy through host migration. Guests receive the pack name and count. Submitting a secret word for another player requires a category and starting riddle, with an optional extra clue. Online play sends each player their assigned clue and reveals answers in round results. The solo catalog is a public browser asset, so its built-in clue mapping is inspectable. Room word pools, submitted answers, and unpurchased custom extra clues stay server-side.
 
 **Characters** lets you preview and select eight original Hangman sprites. Your choice is saved on this browser and appears in multiplayer independently of your guest avatar.
 
@@ -80,6 +82,12 @@ Select a pack in solo setup or as a private room host. A pack can replace the bu
 Display, volume, optional music, guest profile, and Hangman character choices stay in this browser. Synthesized effects and music start after a keyboard or pointer interaction. CRT scanlines and reduced motion are configurable, and the game also respects the operating system's reduced-motion setting.
 
 Player Records tracks finished solo rounds and online matches, including wins, losses, weighted guess accuracy, best score, fastest solve, and current and best solo win streaks. An online match records its cumulative score and counts first-place ties as wins. Unfinished games are excluded. The latest 20 games and 15 local achievements cover solo streaks, difficulty, speed, word packs, multiplayer wins, Party modes, and six-player rooms.
+
+## Reading phase and clues
+
+Every solo and online round begins with a reading phase. Set it to 5–10 seconds in solo setup or host match settings. The default is 8 seconds. Choose **Category + Riddle**, **Category Only**, or **Riddle Only**. Mixed Categories shows the actual category when categories are enabled. Custom entries use their own category or the pack name. Entries without a written riddle show their category and offer no extra clue.
+
+Guessing and hints become available when the countdown ends. Online players share a start time, including after reconnecting. During play, hover over the stars with a mouse, tap the control on a touch screen, or focus it and press Enter or Space to revisit the same riddle. Moving the mouse away or pressing Escape conceals it. Revisits are unlimited and cost no lives, points, or hints. The gameplay timer continues to run. Run `npm run audit:clues -- --require-complete` before releasing v1.1.
 
 ## Privacy and data retention
 
