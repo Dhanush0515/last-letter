@@ -239,6 +239,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function render() {
     const match = state?.match;
+    const phaseTitles = { words: 'Secret Word', play: 'Online Round', results: 'Round Results', final: 'Match Results' };
+    const title = match ? phaseTitles[match.phase] : state ? 'Online Lobby' : 'Online Arcade';
+    document.title = `${title} — Last Letter`;
     const screen = match ? `${match.matchId}:${match.number}:${match.phase}` : state?.code ?? 'entry';
     const same = screen === lastScreen;
     const oldActive = document.activeElement;

@@ -36,12 +36,14 @@ document.addEventListener('click', (event) => {
   }
 }, { capture: true });
 
-function show(markup) {
+function show(markup, title) {
   clearInterval(clock);
   board = null;
   const moveFocus = app.hasChildNodes();
   app.innerHTML = markup;
-  if (moveFocus) app.querySelector('h1')?.focus();
+  const heading = app.querySelector('h1');
+  document.title = title ?? `${heading?.textContent ?? 'Hangman Arcade'} — Last Letter`;
+  if (moveFocus) heading?.focus();
 }
 
 async function onlineRoute(mode, invite = '') {
@@ -64,7 +66,7 @@ function menu() {
     <section class="hero" aria-labelledby="title">
       <div class="hero-copy">
         <div class="eyebrow"><span class="led"></span> HANGMAN ARCADE</div>
-        <h1 id="title" tabindex="-1">LAST<span>LETTER</span></h1>
+        <h1 id="title" tabindex="-1">LAST <span>LETTER</span></h1>
         <p>Guess the word before<br>you run out of lives.</p>
       </div>
       <div class="arcade-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
@@ -87,7 +89,7 @@ function menu() {
         <button class="text-button" data-action="help">How to play</button>
         <button class="text-button" data-action="records">Player records</button>
       </nav>
-    </section>`);
+    </section>`, 'Last Letter — Hangman Arcade');
   drawArcade(app.querySelector('canvas'), 6, 6, getCharacter());
 }
 
@@ -144,7 +146,7 @@ function start() {
         </form>
         <button id="hint" data-action="hint">HINT · −1 LIFE</button>
       </div>
-    </section>`);
+    </section>`, 'Solo Round — Last Letter');
   board = {
     canvas: app.querySelector('canvas'),
     feedback: app.querySelector('#feedback'),

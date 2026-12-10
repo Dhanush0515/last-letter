@@ -4,13 +4,15 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
+import { shareableIndex } from './public-page.js';
 import { originPolicy } from './origin.js';
 import { registerRooms } from './rooms.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = resolve(root, 'dist');
 
-export async function createArcade({ dev = false, roomOptions, allowedOrigins = [], maxConnections = 3500 } = {}) {
+export async function createArcade({ dev = false, roomOptions, allowedOrigins = [], maxConnections = 3500, publicUrl } = {}) {
+  const index = !dev && publicUrl ? await shareableIndex(resolve(dist, 'index.html'), publicUrl) : null;
   const app = express();
   const http = createServer(app);
   let closing;
@@ -38,6 +40,11 @@ export async function createArcade({ dev = false, roomOptions, allowedOrigins = 
     closeVite = () => stopped ??= vite.close();
     http.once('close', () => { void closeVite(); });
   } else {
+    if (index !== null) {
+      app.get(['/', '/index.html'], (_request, response) => {
+        response.set('Cache-Control', 'no-cache').type('html').send(index);
+      });
+    }
     app.use(express.static(dist));
   }
   http.once('close', stopRooms);
@@ -72,7 +79,8 @@ async function run() {
     try { await access(resolve(dist, 'index.html')); }
     catch { return logFailure('build-missing'); }
   }
-  const { http, close } = await createArcade({ dev, allowedOrigins, roomOptions: {
+  const publicUrl = process.env.PUBLIC_SITE_URL || process.env.RENDER_EXTERNAL_URL;
+  const { http, close } = await createArcade({ dev, allowedOrigins, publicUrl, roomOptions: {
     trustedHops,
     onInternalError: () => log('room-action-error', {}, true),
   } });

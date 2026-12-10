@@ -40,7 +40,7 @@ h1:focus { outline: none; }
   font-family: var(--pixel);
 }
 .brand { font-size: 10px; color: #e0d5fc; display: flex; align-items: center; gap: 12px; }
-.brand-mark { font: bold 22px/1 monospace; color: var(--yellow); }
+.brand-mark { display: block; flex: none; }
 .version { border: 1px solid var(--line); padding: 8px; font-size: 8px; }
 footer { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 17px; font-size: 10px; letter-spacing: .12em; gap: 15px; }
 
