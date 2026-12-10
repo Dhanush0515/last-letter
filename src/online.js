@@ -53,6 +53,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function send(action, payload = {}) {
     if (!socket.connected) {
+      if (!state) socket.connect();
       message('Connecting to the arcade. Try again in a moment.');
       return;
     }

@@ -27,7 +27,7 @@ function settingsFrom(current, input) {
   return { mode, category, difficulty, lives, seconds, rounds, source, hints };
 }
 
-export function registerRooms(io, { now = Date.now, tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0 } = {}) {
+export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0 } = {}) {
   const rooms = new Map();
   const sessions = new Map();
   const addressLimits = addressBudgets();

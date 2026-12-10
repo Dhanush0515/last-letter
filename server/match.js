@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
 import { answerKey, formatWord } from '../src/word-format.js';
@@ -7,7 +8,9 @@ import { DIFFICULTIES, WORD_PACKS, pickFrom } from '../src/words.js';
 export const GRACE = 90_000;
 const TURN_TIME = 15_000;
 const WORD_TIME = 60_000;
+const UNTIMED_ROUND_LIMIT = 15 * 60;
 const alphabet = /^[A-Z]$/;
+const secureRandom = () => randomInt(2 ** 32) / 2 ** 32;
 
 export class ActionError extends Error {}
 
@@ -54,6 +57,7 @@ export class Match {
     this.phase = 'words';
     this.wordDeadline = this.now() + WORD_TIME;
     if (this.settings.source === 'computer') this.begin();
+    else this.finishWordSelection(this.now());
   }
 
   canSet(id) {
@@ -66,36 +70,44 @@ export class Match {
     requireAction(/^[a-zA-Z '\-.,!?]+$/.test(word)
       && answerKey(word).length >= 3 && word.trim().split(/\s+/).every((part) => part.length <= 32),
     'Use 3–90 letters and basic punctuation, with up to 32 characters per word.');
-    this.words.set(id, word.trim().replace(/\s+/g, ' '));
-    if (this.words.size === (this.setter === null ? this.players.length : 1)) this.begin();
+    this.words.set(id, word);
+    this.finishWordSelection(this.now());
   }
 
-  begin() {
+  finishWordSelection(time) {
+    const availableSetters = this.players.filter((player) => this.canSet(player.id) &&
+      (player.connected || player.disconnectedAt + GRACE > time));
+    if (time >= this.wordDeadline || availableSetters.every(({ id }) => this.words.has(id))) {
+      this.begin(time);
+    }
+  }
+
+  begin(time = this.now()) {
     const { source, lives, seconds } = this.settings;
-    const fallback = pickFrom(this.pool, this.previous);
+    const fallback = pickFrom(this.pool, this.previous, secureRandom);
     this.previous = fallback;
     const sharedAnswer = this.words.get(this.setter) ?? fallback;
     this.spectator = source === 'players' && this.setter !== null && this.words.has(this.setter) ? this.setter : null;
-    const time = this.now();
     this.startedAt = time;
-    this.deadline = seconds ? time + seconds * 1000 : null;
+    this.deadline = time + (seconds || UNTIMED_ROUND_LIMIT) * 1000;
     this.entries = this.players.filter(({ id }) => id !== this.spectator).map((player) => {
       const other = this.players.find(({ id }) => player.id !== id)?.id;
       const answer = this.settings.mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
       return {
-        player, answer, engine: this.shared ? null : createRound({ answer, lives, seconds }, { now: this.now }),
+        player, answer, engine: this.shared ? null : createRound({ answer, lives, seconds: seconds || UNTIMED_ROUND_LIMIT }, { now: this.now, startedAt: time, random: secureRandom }),
         lives, points: 0, correct: 0, attempts: 0, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
+    this.words.clear();
     this.answer = this.shared ? sharedAnswer : null;
     this.revealed = new Map();
     this.phase = 'play';
     this.turn = null;
     this.turnVersion = 0;
-    this.advanceTurn();
+    this.advanceTurn(time);
   }
 
-  advanceTurn() {
+  advanceTurn(time) {
     if (this.settings.mode !== 'turn') return;
     const index = this.entries.findIndex(({ player }) => player.id === this.turn);
     const rotated = this.entries.slice(index + 1).concat(this.entries.slice(0, index + 1));
@@ -103,10 +115,12 @@ export class Match {
     if (!next && !this.turn) return;
     this.turn = next;
     this.turnVersion++;
-    this.turnDeadline = this.turn ? this.now() + TURN_TIME : null;
+    this.turnDeadline = this.turn ? time + TURN_TIME : null;
   }
 
   guess(id, { kind, value, roundId, turnVersion }) {
+    const time = this.now();
+    this.tick(time);
     requireAction(this.phase === 'play' && roundId === this.roundId, 'That round is closed.');
     const entry = this.entries.find(({ player }) => player.id === id);
     requireAction(entry && !entry.forfeited, 'You are spectating this round.');
@@ -117,8 +131,8 @@ export class Match {
       if (kind === 'letter') requireAction(alphabet.test(value), 'Enter one letter.');
     } else requireAction(this.settings.hints, 'Hints are disabled.');
     if (!this.shared) {
-      const outcome = entry.engine.apply(kind, value);
-      this.checkEnd();
+      const outcome = entry.engine.apply(kind, value, time);
+      this.checkEnd(time);
       return outcome;
     }
     requireAction(entry.lives > 0, 'You are spectating this round.');
@@ -131,7 +145,7 @@ export class Match {
       if (entry.hintUsed || entry.lives <= 1) return 'unavailable';
       entry.hintUsed = true;
       entry.lives--;
-      this.revealed.set(hidden[Math.floor(Math.random() * hidden.length)], 'hint');
+      this.revealed.set(hidden[randomInt(hidden.length)], 'hint');
       feedback = 'hint';
     } else {
       const key = `${kind}:${answerKey(value)}`;
@@ -142,7 +156,7 @@ export class Match {
         const letters = kind === 'word' ? hidden : [value];
         for (const letter of letters) this.revealed.set(letter, 'correct');
         entry.correct++;
-        if (this.revealed.size && !this.sharedTiles().includes(null)) entry.solvedAt = (this.now() - this.startedAt) / 1000;
+        if (this.revealed.size && !this.sharedTiles().includes(null)) entry.solvedAt = (time - this.startedAt) / 1000;
         entry.points += letters.length * 100 + (kind === 'word' ? 300 : 0);
       } else {
         entry.misses.add(key);
@@ -150,27 +164,29 @@ export class Match {
       }
       feedback = correct ? 'correct' : 'incorrect';
     }
-    this.checkEnd();
-    if (this.phase === 'play') this.advanceTurn();
+    this.checkEnd(time);
+    if (this.phase === 'play') this.advanceTurn(time);
     return feedback;
   }
 
-  tick() {
-    const time = this.now();
-    if (this.phase === 'words' && time >= this.wordDeadline) return this.begin();
+  tick(time = this.now()) {
+    if (this.phase === 'words') return this.finishWordSelection(time);
     if (this.phase !== 'play') return;
     for (const entry of this.entries) {
-      if (!entry.player.connected && time - entry.player.disconnectedAt >= GRACE) entry.forfeited = true;
+      const forfeitsAt = entry.player.disconnectedAt + GRACE;
+      if (!entry.player.connected && time >= forfeitsAt && forfeitsAt < this.deadline) {
+        entry.forfeited ||= !entry.engine || entry.engine.snapshot(forfeitsAt).outcome === 'playing';
+      }
     }
-    this.checkEnd();
+    this.checkEnd(time);
     if (this.phase !== 'play' || this.settings.mode !== 'turn') return;
     const acting = this.entries.find(({ player }) => player.id === this.turn);
     if (acting?.player.connected && time >= this.turnDeadline) {
       acting.lives--;
-      this.checkEnd();
-      if (this.phase === 'play') this.advanceTurn();
+      this.checkEnd(time);
+      if (this.phase === 'play') this.advanceTurn(time);
     } else if (!acting?.player.connected) {
-      this.advanceTurn();
+      this.advanceTurn(time);
     }
   }
 
@@ -178,22 +194,23 @@ export class Match {
     return [...this.answer.toUpperCase()].map((letter) => !alphabet.test(letter) || this.revealed.has(letter) ? letter : null);
   }
 
-  checkEnd() {
-    const timedOut = this.deadline !== null && this.now() >= this.deadline;
+  checkEnd(time) {
+    if (this.phase !== 'play') return;
+    const timedOut = time >= this.deadline;
     if (this.shared) {
       const solved = !this.sharedTiles().includes(null);
       if (!solved && !timedOut && this.entries.some((entry) => entry.lives && !entry.forfeited)) return;
-    } else if (!timedOut && this.entries.some((entry) => !entry.forfeited && entry.engine.snapshot().outcome === 'playing')) return;
+    } else if (!timedOut && this.entries.some((entry) => !entry.forfeited && entry.engine.snapshot(time).outcome === 'playing')) return;
 
     const rows = this.entries.map((entry) => {
       const { player, engine, answer, forfeited } = entry;
       const stats = this.performance.get(player.id);
       if (engine) {
-        const state = engine.snapshot();
+        const state = engine.snapshot(time);
         stats.correct += state.correct;
         stats.attempts += state.attempts;
         if (state.outcome === 'won') stats.fastest = Math.min(stats.fastest ?? Infinity, state.elapsed);
-        const outcome = forfeited && state.outcome === 'playing' ? 'forfeit' : state.outcome;
+        const outcome = forfeited ? 'forfeit' : state.outcome;
         return {
           id: player.id, answer, outcome, elapsed: state.elapsed, remainingLives: state.remainingLives,
           accuracy: state.accuracy, points: outcome === 'forfeit' ? 0 : independentScore(state, this.settings),
@@ -228,7 +245,7 @@ export class Match {
       for (const miss of entry.misses) if (miss.startsWith('letter:')) letters[miss.slice(7)] = 'incorrect';
     }
     return {
-      ...base, deadline: this.deadline, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
+      ...base, deadline: this.settings.seconds ? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
       turnVersion: this.turnVersion, tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
       letters, canGuess: !spectator && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
         : state.outcome === 'playing'), hint: this.settings.hints && !spectator &&

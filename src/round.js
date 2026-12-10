@@ -3,8 +3,7 @@ import { answerKey, formatWord } from './word-format.js';
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
 
-export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random } = {}) {
-  const startedAt = now();
+export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
   const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
@@ -29,8 +28,8 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
     return [...new Set([...solution].filter((letter) => isLetter(letter) && !letters.has(letter)))];
   }
 
-  function apply(action, value) {
-    expire(now());
+  function apply(action, value, time = now()) {
+    expire(time);
     if (outcome !== 'playing') return 'ended';
     let feedback;
     if (action === 'letter') {
@@ -66,13 +65,12 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
     } else {
       return 'invalid';
     }
-    if (!missingLetters().length) finish('won');
-    else if (!remainingLives) finish('lost');
+    if (!missingLetters().length) finish('won', time);
+    else if (!remainingLives) finish('lost', time);
     return feedback;
   }
 
-  function snapshot() {
-    const time = now();
+  function snapshot(time = now()) {
     expire(time);
     return {
       outcome,

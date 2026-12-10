@@ -384,3 +384,79 @@ test('active matches revoke expired reconnect sessions and idle sockets close', 
   await replacement.reject('resume', { token: guest.token }, /expired/i);
   assert(host.socket.connected);
 });
+
+test('simultaneous final words award one completion and a reconnect preserves final results', async (t) => {
+  const { room, setup, client } = await arcade(t);
+  const players = await room('shared', 3);
+  const [host, first, second] = players;
+  await setup(players, { source: 'players', rounds: 1 });
+  await host.ok('word', { value: 'Cocoa' });
+  await Promise.all(players.map((player) => player.until(({ match }) => match.phase === 'play')));
+  const answers = await Promise.all([first, second].map((player) => player.send('guess', { kind: 'word', value: 'Cocoa' })));
+  assert.equal(answers.filter(({ ok }) => ok).length, 1);
+  const { match } = await host.until(({ match }) => match.phase === 'final');
+  assert.equal(match.totals.reduce((total, player) => total + player.points, 0), 600);
+  host.socket.disconnect();
+  await first.until((state) => state.host === state.self);
+  const restored = await client();
+  await restored.ok('resume', { token: host.token });
+  const state = await restored.until(({ match }) => match.phase === 'final');
+  assert.deepEqual(state.match.totals, match.totals);
+});
+
+test('a guess at the deadline cannot score even when its payload suggests an earlier time', async (t) => {
+  const { room, setup, advance } = await arcade(t);
+  const [host, guest] = await room('shared');
+  await host.ok('settings', { settings: {}, customPack: { name: 'Test pack', words: ['Cocoa', 'Booth'], mix: false } });
+  await setup([host, guest], { rounds: 1, seconds: 30 });
+  advance(30_000);
+  await guest.reject('guess', { kind: 'word', value: 'Cocoa', clientTime: 0 }, /closed/i);
+  const { match } = await host.until(({ match }) => match.phase === 'final');
+  assert(match.totals.every(({ points }) => points === 0));
+});
+
+test('a departed setter is skipped and simultaneous start and rematch requests change state once', async (t) => {
+  const { room, advance } = await arcade(t);
+  const players = await room('turn', 3);
+  const [host, first, second] = players;
+  await host.ok('settings', { settings: { source: 'players', seconds: 30, rounds: 1 } });
+  await Promise.all(players.map((player) => player.ok('ready', { ready: true })));
+  await host.until(({ players }) => players.every(({ ready }) => ready));
+  const starts = await Promise.all([host.send('start'), host.send('start')]);
+  assert.equal(starts.filter(({ ok }) => ok).length, 1);
+  await host.until(({ match }) => match.phase === 'words');
+  await host.ok('leave');
+  await first.until(({ match, host, self }) => match.phase === 'play' && host === self);
+  assert.equal(first.state.match.turn, first.state.self);
+  await first.ok('guess', { kind: 'hint' });
+  await second.until(({ match }) => match.turn === second.state.self);
+  await first.reject('guess', { kind: 'hint' }, /turn/i);
+  advance(30_000);
+  await first.until(({ match }) => match.phase === 'final');
+  await first.reject('rematch', {}, /connected and ready/i);
+  await first.ok('lobby');
+  await first.until(({ match, players }) => match === null && players.length === 2);
+});
+
+test('all players losing their lives finishes a shared round instead of leaving spectators stuck', async (t) => {
+  const { room, setup } = await arcade(t);
+  const [host, guest] = await room('shared');
+  await host.ok('settings', { settings: {}, customPack: { name: 'Test pack', words: ['Cocoa', 'Booth'], mix: false } });
+  await setup([host, guest], { rounds: 1, lives: 4 });
+  for (const player of [host, guest]) {
+    for (const value of 'JKLM') await player.ok('guess', { kind: 'letter', value });
+  }
+  const { match } = await guest.until(({ match }) => match.phase === 'final');
+  assert(match.report.every(({ outcome, remainingLives }) => outcome === 'eliminated' && remainingLives === 0));
+  assert(match.totals.every(({ rank }) => rank === 1));
+});
+
+test('the safety deadline completes untimed online rounds', async (t) => {
+  const { room, setup, advance } = await arcade(t);
+  const players = await room('duel');
+  await setup(players, { rounds: 1, seconds: 0 });
+  assert.equal(players[0].state.match.deadline, null);
+  advance(15 * 60_000);
+  const { match } = await players[0].until(({ match }) => match.phase === 'final');
+  assert(match.report.every(({ outcome }) => outcome === 'timeout'));
+});
