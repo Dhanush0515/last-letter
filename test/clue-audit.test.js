@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dictionaryEntries } from '../src/clues.js';
-import { writtenClues } from '../src/dictionary/riddles.js';
+import { clueBatches, writtenClues } from '../src/dictionary/riddles.js';
 import { auditClues } from '../scripts/clue-audit.mjs';
 
 test('the development clue batch is valid and all original answers remain in the catalog', () => {
   const snapshot = auditClues(dictionaryEntries, writtenClues);
   assert.deepEqual(snapshot.errors, []);
   assert.equal(snapshot.total, 2102);
-  assert.equal(snapshot.primary, Object.keys(writtenClues).length);
+  assert.equal(snapshot.primary, clueBatches.flatMap((batch) => Object.keys(batch)).length);
   assert.equal(snapshot.secondary, snapshot.primary);
   assert.equal(snapshot.missingPrimary.length, snapshot.total - snapshot.primary);
 });

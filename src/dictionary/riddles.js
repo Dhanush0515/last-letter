@@ -1,4 +1,6 @@
-export const writtenClues = {
+import { nextBatch } from './riddles-batch-02.js';
+
+const firstBatch = {
   // General English
   APPLE: ['I wear a thin jacket and hide a tiny star at my center.', 'Some varieties are pressed into cider, while tart ones hold their shape in a pie.'],
   BEACH: ['The sea erases my footprints, but I never take a step.', 'Sunbathers spread towels on my sand above the tide line.'],
@@ -122,3 +124,6 @@ export const writtenClues = {
   DORIANGRAY: ['Visitors keep complimenting my youth while the one honest portrait is locked upstairs.', 'In Oscar Wilde’s novel, the picture ages while its subject stays young.'],
   LEOPOLDBLOOM: ['I cross one city in a day and carry an ancient voyage in my pockets.', 'The Dublin advertising canvasser is a central figure in James Joyce’s Ulysses.'],
 };
+
+export const clueBatches = [firstBatch, nextBatch];
+export const writtenClues = Object.assign({}, ...clueBatches);
