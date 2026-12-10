@@ -15,13 +15,14 @@ async function arcade(t) {
   let count = 0;
 
   async function client() {
+    let sequence = 0;
     const socket = connect(url, { forceNew: true, reconnection: false });
     t.after(() => socket.disconnect());
     const player = {
       socket,
       send(action, extra = {}) {
         const { matchId, roundId, turnVersion } = this.state?.match ?? {};
-        return socket.timeout(1000).emitWithAck('room:action', { action, matchId, roundId, turnVersion, ...extra });
+        return socket.timeout(1000).emitWithAck('room:action', { action, sequence: ++sequence, lobbyId: this.state?.lobbyId, matchId, roundId, turnVersion, ...extra });
       },
       async ok(action, extra) {
         const result = await this.send(action, extra);
@@ -299,7 +300,7 @@ test('six players can complete a shared race on a private pack and rematch witho
   const { match } = await guest.until(({ match }) => match.phase === 'final');
   assert.equal(match.report.length, 6);
   assert.equal(match.totals[0].id, guest.state.self);
-  assert.equal(match.totals[0].points, 700);
+  assert.equal(match.totals[0].points, 300 + 100 * new Set(match.report[0].answer.toUpperCase()).size);
   assert.equal(match.performance.correct, 1);
   assert.equal(match.performance.attempts, match.report[0].answer === words[0] ? 2 : 3);
   await host.until(({ match }) => match.phase === 'final');
@@ -308,4 +309,51 @@ test('six players can complete a shared race on a private pack and rematch witho
   advance(30_000);
   const next = await host.until(({ match }) => match.phase === 'final');
   assert.notEqual(next.match.report[0].answer, match.report[0].answer);
+});
+
+test('session transfer rotates credentials, disables the old socket, and never broadcasts tokens', async (t) => {
+  const { room, client } = await arcade(t);
+  const [host, guest] = await room('duel');
+  const replacement = await client();
+  const oldClosed = once(host.socket, 'room:closed');
+  const { token } = await replacement.ok('resume', { token: host.token });
+  await oldClosed;
+  await replacement.until((state) => state.self === host.state.self);
+  assert.notEqual(token, host.token);
+  assert.equal(replacement.state.host, host.state.self);
+  assert(!JSON.stringify(replacement.state).includes(token));
+  await host.reject('resume', { token: host.token }, /expired/i);
+  await host.reject('kick', { target: guest.state.self }, /join/i);
+});
+
+test('isolated rooms reject foreign player IDs, duplicate names, and repeated action sequences', async (t) => {
+  const { room, client } = await arcade(t);
+  const [host, guest] = await room('duel');
+  const [otherHost] = await room('shared');
+  await otherHost.reject('kick', { target: guest.state.self }, /not found/i);
+  assert.equal(otherHost.state.players.some(({ id }) => id === guest.state.self), false);
+  const outside = await client();
+  await outside.reject('join', { code: otherHost.state.code, name: otherHost.state.players[0].name.toLowerCase(), avatar: 'bat' }, /already/i);
+  await host.ok('ready', { ready: true, sequence: 20 });
+  await host.reject('ready', { ready: false, sequence: 20 }, /already handled/i);
+  await host.reject('settings', { settings: { unknown: 1 }, sequence: 21 }, /invalid/i);
+  await host.until((state) => state.players.find(({ id }) => id === state.self).ready);
+});
+
+test('malformed actions return bounded errors and socket handshakes verify browser origin', async (t) => {
+  const { url, client } = await arcade(t);
+  const { socket } = await client();
+  for (const input of [null, [], { action: 10 }, { action: 'create', sequence: -1 }]) {
+    const response = await socket.timeout(1000).emitWithAck('room:action', input);
+    assert.equal(response.ok, false);
+    assert.equal(typeof response.error, 'string');
+    assert(response.error.length < 100);
+  }
+  const endpoint = `${url}/socket.io/?EIO=4&transport=polling`;
+  assert.equal((await fetch(endpoint, { headers: { Origin: url } })).status, 200);
+  assert.equal((await fetch(endpoint, { headers: { Origin: 'https://other.example' } })).status, 400);
+  assert.equal((await fetch(endpoint, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 400);
+  const response = await fetch(`${url}/health`);
+  assert.match(response.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal(response.headers.get('referrer-policy'), 'same-origin');
 });

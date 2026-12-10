@@ -20,9 +20,10 @@ const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One l
 export function openOnline({ app, show, menu, mode, invite = '' }) {
   const socket = io({ autoConnect: false });
   let state;
+  let sequence = 0;
   let offset = 0;
   let feedback = '';
-  let pending = false;
+  let pending;
   let lastScreen;
   let closed = false;
   let warnedDeadline;
@@ -56,13 +57,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       return;
     }
     if (pending) return;
-    pending = true;
+    const request = Symbol(action);
+    pending = request;
     socket.timeout(5000).emit('room:action', {
-      action, matchId: state?.match?.matchId, roundId: state?.match?.roundId,
+      action, sequence: ++sequence, lobbyId: state?.lobbyId, matchId: state?.match?.matchId, roundId: state?.match?.roundId,
       turnVersion: state?.match?.turnVersion, ...payload,
     }, (error, response) => {
-      pending = false;
-      if (closed) return;
+      if (closed || pending !== request) return;
+      pending = undefined;
       if (error) return message('The server did not respond. Try again.');
       if (response.token) sessionStorage.setItem(SESSION, response.token);
       if (!response.ok) {
@@ -346,7 +348,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     else message('');
   });
   socket.on('disconnect', () => {
-    pending = false;
+    pending = undefined;
     message('Connection lost. Reconnecting…');
   });
   socket.on('connect_error', () => message('Connecting to the arcade…'));

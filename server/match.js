@@ -9,8 +9,10 @@ const TURN_TIME = 15_000;
 const WORD_TIME = 60_000;
 const alphabet = /^[A-Z]$/;
 
+export class ActionError extends Error {}
+
 export function requireAction(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new ActionError(message);
 }
 
 
