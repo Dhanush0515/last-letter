@@ -1,3 +1,4 @@
+import { writtenClues } from './dictionary/riddles.js';
 import { answerKey, formatWord } from './word-format.js';
 
 export const READING_SECONDS = [5, 6, 7, 8, 9, 10];
@@ -38,9 +39,13 @@ function spellingRiddle(answer) {
   return `My letter counts read ${shape}. I contain ${vowels} vowel${vowels === 1 ? '' : 's'} (A, E, I, O or U), and ${extras} of my letters repeat an earlier one. What am I?`;
 }
 
+export function secondaryClue(answer) {
+  return Object.hasOwn(writtenClues, answerKey(answer)) ? writtenClues[answerKey(answer)][1] : null;
+}
+
 export function clueFor(answer, category, mode) {
   return {
     category: mode === 'riddle' ? null : category,
-    riddle: mode === 'category' ? null : riddles.get(answerKey(answer)) ?? spellingRiddle(answer),
+    riddle: mode === 'category' ? null : (Object.hasOwn(writtenClues, answerKey(answer)) ? writtenClues[answerKey(answer)][0] : riddles.get(answerKey(answer))) ?? spellingRiddle(answer),
   };
 }

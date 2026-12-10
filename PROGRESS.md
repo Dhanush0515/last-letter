@@ -34,3 +34,4 @@
 
 - Existing branch `pre-round-riddle` includes the v1.0 merge `9de7674`. Preserved the existing reading phase, reconnect behavior, clue modes and free star reveal. Baseline: 45 tests passed.
 - Next: paid hint choice, rich packs, player submissions, and reviewed clue batches. Keep release status in development until all 2,102 entries have both clues.
+- Paid hints implemented across all five modes. The two choices share one allowance and each costs one life. Purchased extra clues are private to the buyer in multiplayer state and restored on reconnect. Added focused hint and simultaneous-request regressions.

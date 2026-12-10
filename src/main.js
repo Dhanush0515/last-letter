@@ -1,5 +1,5 @@
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
-import { clueFor, DEFAULT_CLUE_SETTINGS } from './clues.js';
+import { clueFor, DEFAULT_CLUE_SETTINGS, secondaryClue } from './clues.js';
 import { localId, readStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openPrivacy, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
@@ -150,7 +150,8 @@ function start() {
 
 function beginSolo(clue, startedAt) {
   playSound('start');
-  round = createRound({ ...settings, answer: previous }, { now, startedAt });
+  const secondary = secondaryClue(previous);
+  round = createRound({ ...settings, answer: previous, secondary }, { now, startedAt });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>
@@ -172,8 +173,10 @@ function beginSolo(clue, startedAt) {
           <input id="guess" name="guess" required placeholder="Guess the word" maxlength="100" autocomplete="off">
           <button type="submit">GUESS</button>
         </form>
-        <button id="hint" data-action="hint">HINT · −1 LIFE</button>
+        <button id="extra-hint" data-action="hint" data-hint="clue" ${secondary ? '' : 'disabled'}>EXTRA CLUE · −1 LIFE</button>
+        <button id="hint" data-action="hint" data-hint="letter">REVEAL LETTER · −1 LIFE</button>
       </div>
+      <p id="secondary-clue" class="reading-riddle" role="status" hidden></p>
     </section>`, 'Solo Round — Last Letter');
   bindRiddle(app.querySelector('#starting-riddle'));
   board = {
@@ -183,6 +186,9 @@ function beginSolo(clue, startedAt) {
     timer: app.querySelector('#timer'),
     word: app.querySelector('#word'),
     hint: app.querySelector('#hint'),
+    extraHint: app.querySelector('#extra-hint'),
+    secondary: app.querySelector('#secondary-clue'),
+    hasSecondary: Boolean(secondary),
     keys: app.querySelectorAll('[data-letter]'),
   };
   renderRound();
@@ -208,6 +214,7 @@ const feedbackText = {
   incorrect: 'Incorrect guess. One life lost.',
   repeat: 'You already tried that guess.',
   hint: 'Letter revealed. One life lost.',
+  'extra-clue': 'Extra clue revealed. One life lost.',
   invalid: 'Enter a letter or a word.',
   unavailable: 'Hint unavailable.',
 };
@@ -235,6 +242,9 @@ function renderRound(feedback) {
     board.feedback.dataset.feedback = feedback;
   }
   board.hint.disabled = !state.hintAvailable;
+  board.extraHint.disabled = !state.hintAvailable || !board.hasSecondary;
+  board.secondary.hidden = !state.secondary;
+  if (state.secondary) board.secondary.textContent = state.secondary;
   for (const key of board.keys) {
     const status = state.letters[key.dataset.letter];
     key.setAttribute('aria-disabled', String(Boolean(status)));
@@ -273,7 +283,7 @@ function results(state) {
 function guess(action, value) {
   if (!board) return;
   const feedback = round.apply(action, value);
-  if (['correct', 'incorrect', 'hint'].includes(feedback)) playSound(feedback);
+  if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(feedback)) playSound(feedback === 'extra-clue' ? 'hint' : feedback);
   renderRound(feedback);
 }
 
@@ -292,7 +302,7 @@ app.addEventListener('click', (event) => {
   if (action === 'privacy') openPrivacy({ app, show, menu });
   if (action === 'records') openRecords({ app, show, menu });
   if (action === 'replay') start();
-  if (action === 'hint') guess('hint');
+  if (action === 'hint') guess('hint', button.dataset.hint);
 });
 
 app.addEventListener('submit', (event) => {

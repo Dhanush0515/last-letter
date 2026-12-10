@@ -1,4 +1,4 @@
-import { clueFor } from '../src/clues.js';
+import { clueFor, secondaryClue } from '../src/clues.js';
 import { randomInt } from 'node:crypto';
 import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
@@ -97,7 +97,7 @@ export class Match {
       const playerWord = mode === 'duel' ? this.words.has(other) : this.words.has(this.setter);
       const clue = clueFor(answer, playerWord ? this.settings.category : this.clueCategory, clueMode);
       return {
-        player, answer, clue,
+        player, answer, clue, secondary: secondaryClue(answer), secondaryRevealed: false,
         lives, points: 0, correct: 0, attempts: 0, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
@@ -117,7 +117,7 @@ export class Match {
     this.deadline = time + seconds * 1000;
     if (!this.shared) {
       for (const entry of this.entries) {
-        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds },
+        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary },
           { now: this.now, startedAt: time, random: secureRandom });
       }
     }
@@ -148,7 +148,11 @@ export class Match {
       requireAction(typeof value === 'string' && value.length <= 100 && answerKey(value), 'Enter a guess.');
       value = value.toUpperCase().trim();
       if (kind === 'letter') requireAction(alphabet.test(value), 'Enter one letter.');
-    } else requireAction(this.settings.hints, 'Hints are disabled.');
+    } else {
+      requireAction(this.settings.hints, 'Hints are disabled.');
+      value ??= 'letter';
+      requireAction(value === 'letter' || value === 'clue', 'Invalid hint choice.');
+    }
     if (!this.shared) {
       const outcome = entry.engine.apply(kind, value, time);
       this.checkEnd(time);
@@ -161,11 +165,12 @@ export class Match {
     const hidden = [...new Set([...this.answer.toUpperCase()].filter((letter) => alphabet.test(letter) && !this.revealed.has(letter)))];
     let feedback;
     if (kind === 'hint') {
-      if (entry.hintUsed || entry.lives <= 1) return 'unavailable';
+      if (entry.hintUsed || entry.lives <= 1 || (value === 'clue' && !entry.secondary)) return 'unavailable';
       entry.hintUsed = true;
       entry.lives--;
-      this.revealed.set(hidden[randomInt(hidden.length)], 'hint');
-      feedback = 'hint';
+      if (value === 'clue') entry.secondaryRevealed = true;
+      else this.revealed.set(hidden[randomInt(hidden.length)], 'hint');
+      feedback = value === 'clue' ? 'extra-clue' : 'hint';
     } else {
       const key = `${kind}:${answerKey(value)}`;
       if (entry.misses.has(key) || (kind === 'letter' && this.revealed.has(value))) return 'repeat';
@@ -291,6 +296,8 @@ export class Match {
       letters, canGuess: !spectator && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
         : state.outcome === 'playing'), hint: this.settings.hints && !spectator &&
           (this.shared ? !entry.hintUsed && entry.lives > 1 : state.hintAvailable),
+      extraClueAvailable: Boolean(entry?.secondary),
+      secondary: entry?.secondaryRevealed ? entry.secondary : state?.secondary ?? null,
       progress: this.entries.map((item) => {
         const current = item.engine?.snapshot();
         return { id: item.player.id, lives: current?.remainingLives ?? item.lives, points: item.points,

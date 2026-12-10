@@ -3,7 +3,7 @@ import { answerKey, formatWord } from './word-format.js';
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
 
-export function createRound({ answer, lives, seconds }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
+export function createRound({ answer, lives, seconds, secondary = null }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
   const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
@@ -12,6 +12,7 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
   let attempts = 0;
   let correct = 0;
   let hintUsed = false;
+  let secondaryRevealed = false;
   let outcome = 'playing';
   let endedAt;
 
@@ -56,12 +57,17 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
       }
       feedback = missingLetters().length ? 'incorrect' : 'correct';
     } else if (action === 'hint') {
-      if (hintUsed || remainingLives <= 1) return 'unavailable';
-      const hidden = missingLetters();
-      letters.set(hidden[Math.floor(random() * hidden.length)], 'hint');
+      const choice = value ?? 'letter';
+      if (hintUsed || remainingLives <= 1 || (choice === 'clue' && !secondary)) return 'unavailable';
+      if (choice !== 'letter' && choice !== 'clue') return 'invalid';
       remainingLives--;
       hintUsed = true;
-      feedback = 'hint';
+      if (choice === 'clue') secondaryRevealed = true;
+      else {
+        const hidden = missingLetters();
+        letters.set(hidden[Math.floor(random() * hidden.length)], 'hint');
+      }
+      feedback = choice === 'clue' ? 'extra-clue' : 'hint';
     } else {
       return 'invalid';
     }
@@ -77,6 +83,7 @@ export function createRound({ answer, lives, seconds }, { now = Date.now, random
       tiles: [...solution].map((letter) => !isLetter(letter) || letters.has(letter) ? letter : null),
       letters: Object.fromEntries(letters),
       remainingLives,
+      secondary: secondaryRevealed ? secondary : null,
       hintAvailable: !hintUsed && remainingLives > 1 && outcome === 'playing',
       secondsLeft: seconds ? Math.max(0, Math.ceil((deadline - (endedAt ?? time)) / 1000)) : null,
       elapsed: ((endedAt ?? time) - startedAt) / 1000,

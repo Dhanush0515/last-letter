@@ -104,3 +104,24 @@ test('accented letters match physical keyboard input and full answers ignore nor
   assert.equal(round.snapshot().tiles.filter((letter) => letter === 'E').length, 4);
   assert.equal(round.apply('word', 'crème-brûlée'), 'correct');
 });
+
+test('a purchased clue costs one life and consumes the letter hint allowance', () => {
+  const round = createRound({ answer: 'Apple', lives: 4, seconds: 0, secondary: 'Try the orchard.' });
+  assert.equal(round.snapshot().secondary, null);
+  assert.equal(round.apply('hint', 'clue'), 'extra-clue');
+  assert.equal(round.snapshot().secondary, 'Try the orchard.');
+  assert.equal(round.snapshot().remainingLives, 3);
+  assert.equal(round.apply('hint', 'letter'), 'unavailable');
+  assert.equal(round.snapshot().attempts, 0);
+});
+
+test('an unavailable clue preserves the letter hint, and neither hint can cost the final life', () => {
+  const legacy = createRound({ answer: 'Apple', lives: 4, seconds: 0 });
+  assert.equal(legacy.apply('hint', 'clue'), 'unavailable');
+  assert.equal(legacy.apply('hint', 'letter'), 'hint');
+  const round = createRound({ answer: 'Apple', lives: 4, seconds: 0, secondary: 'Try the orchard.' });
+  for (const miss of 'BCD') round.apply('letter', miss);
+  assert.equal(round.apply('hint', 'letter'), 'unavailable');
+  assert.equal(round.apply('hint', 'clue'), 'unavailable');
+  assert.equal(round.snapshot().remainingLives, 1);
+});

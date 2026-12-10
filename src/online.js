@@ -15,7 +15,7 @@ const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const options = (values, selected, label = (value) => value) => values.map((value) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
 const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One life lost.',
-  repeat: 'Already guessed.', hint: 'Letter revealed. One life lost.', ended: 'Your round is over.',
+  repeat: 'Already guessed.', hint: 'Letter revealed. One life lost.', 'extra-clue': 'Extra clue revealed. One life lost.', ended: 'Your round is over.',
   unavailable: 'Hint unavailable.', invalid: 'Enter a guess.' };
 
 export function openOnline({ app, show, menu, mode, invite = '' }) {
@@ -90,7 +90,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         message('Reconnected. Your room is restored.');
       }
       else if (response.feedback) {
-        if (['correct', 'incorrect', 'hint'].includes(response.feedback)) playSound(response.feedback);
+        if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
         message(messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
         if (status) status.dataset.feedback = response.feedback;
@@ -223,7 +223,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <label class="visually-hidden" for="online-word">Full word guess</label>
         <input id="online-word" data-preserve name="value" required maxlength="100" placeholder="Guess the word" autocomplete="off" ${disabled ? 'disabled' : ''}>
         <button id="online-guess-submit" ${disabled ? 'disabled' : ''}>GUESS</button>
-      </form><button data-online="hint" ${disabled || !match.hint ? 'disabled' : ''}>HINT · −1 LIFE</button></div>`;
+      </form>
+      <button id="online-extra-hint" data-online="hint" data-hint="clue" ${disabled || !match.hint || !match.extraClueAvailable ? 'disabled' : ''}>EXTRA CLUE · −1 LIFE</button>
+      <button id="online-letter-hint" data-online="hint" data-hint="letter" ${disabled || !match.hint ? 'disabled' : ''}>REVEAL LETTER · −1 LIFE</button></div>
+      ${match.secondary ? `<p class="reading-riddle" role="status">${escapeHtml(match.secondary)}</p>` : ''}`;
   }
 
   function results(match, host) {
@@ -321,7 +324,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     } else if (action === 'ready') {
       send(action, { ready: !state.players.find(({ id }) => id === state.self).ready });
     } else if (action === 'kick') send(action, { target: button.dataset.player });
-    else if (action === 'letter' || action === 'hint') send('guess', { kind: action, value: button.dataset.letter });
+    else if (action === 'letter' || action === 'hint') send('guess', { kind: action, value: button.dataset.letter ?? button.dataset.hint });
     else send(action);
   });
 

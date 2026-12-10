@@ -566,3 +566,29 @@ test('duel displays the assigned private riddle and reconnect preserves both pha
   assert.equal(again.match.deadline, live.match.deadline);
   assert.deepEqual(again.match.clue, live.match.clue);
 });
+
+for (const mode of ['duel', 'independent', 'turn', 'shared']) {
+  test(`${mode} keeps extra clues private and charges only one simultaneous hint`, async (t) => {
+    const { room, setup, client } = await arcade(t);
+    const [host, guest] = await room(mode);
+    await host.ok('settings', { settings: {}, customPack: { name: 'Clue pack', words: ['Apple', 'Lantern'], mix: false } });
+    await setup([host, guest], { rounds: 1, seconds: 30 });
+    assert.equal(host.state.match.extraClueAvailable, true);
+    assert.equal(host.state.match.secondary, null);
+    assert.equal(guest.state.match.secondary, null);
+    const [first, second] = await Promise.all([
+      host.send('guess', { kind: 'hint', value: 'clue' }),
+      host.send('guess', { kind: 'hint', value: 'letter' }),
+    ]);
+    assert.equal(first.feedback, 'extra-clue');
+    assert(second.feedback === 'unavailable' || (!second.ok && /turn/i.test(second.error)));
+    const view = await host.until(({ match, self }) => match.secondary && match.progress.find(({ id }) => id === self).lives === 5);
+    assert.equal(view.match.hint, false);
+    assert.equal(view.match.progress[0].points, 0);
+    assert.equal(guest.state.match.secondary, null);
+    const replacement = await client();
+    await replacement.ok('resume', { token: host.token });
+    await replacement.until(({ match }) => match?.secondary === view.match.secondary);
+    assert.equal(replacement.state.match.hint, false);
+  });
+}
