@@ -34,6 +34,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
   let nextSweep = 0;
 
   function publish(room) {
+    room.dirty = false;
     const players = room.players.map(({ id, name, avatar, character, connected, ready }) => ({ id, name, avatar, character, connected, ready }));
     for (const player of room.players) {
       if (!player.connected) continue;
@@ -70,6 +71,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
     detach(player, reason);
     sessions.delete(player.token);
     room.players = room.players.filter((item) => item !== player);
+    room.dirty = true;
   }
 
   function close(room, reason) {
@@ -77,8 +79,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
     rooms.delete(room.code);
   }
 
-  function maintain(room) {
-    const time = now();
+  function maintain(room, time = now()) {
     if (room.closed) return;
     for (const player of [...room.players]) {
       if (player.connected || time - player.disconnectedAt < GRACE) continue;
@@ -95,9 +96,11 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
       return;
     }
     if (!room.players.some((player) => player.id === room.host && player.connected)) {
-      room.host = room.players.find((player) => player.connected)?.id ?? null;
+      const host = room.players.find((player) => player.connected)?.id ?? null;
+      if (room.host !== host) room.dirty = true;
+      room.host = host;
     }
-    room.match?.tick();
+    if (room.match?.tick(time)) room.dirty = true;
     if (room.match?.previous) room.previous = room.match.previous;
   }
 
@@ -105,6 +108,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
     player.connected = true;
     player.socket = socket;
     player.signature = null;
+    player.room.dirty = true;
     socket.data.player = player;
     return { token: player.token };
   }
@@ -150,7 +154,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
         let player = socket.data.player;
         let room = player?.room;
         if (room && !room.actions.take(time)) return ack({ ok: false, error: 'The room is busy. Try again shortly.' });
-        if (room) maintain(room);
+        if (room) maintain(room, time);
         if (action === 'resume') {
           requireAction(!socket.data.player, 'Already in a room.');
           requireAction(typeof input.token === 'string' && tokenPattern.test(input.token), 'Session expired.');
@@ -259,11 +263,11 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               break;
             case 'word':
               requireAction(current, 'That round is closed.');
-              match.setWord(player.id, input.value);
+              match.setWord(player.id, input.value, time);
               break;
             case 'guess':
               requireAction(current, 'That round is closed.');
-              feedback = match.guess(player.id, input);
+              feedback = match.guess(player.id, input, time);
               break;
             case 'next':
               requireAction(host && current && match.phase === 'results', 'Only the host can advance.');
@@ -280,11 +284,12 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             default:
               throw new ActionError('Unknown action.');
           }
+          if (!['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
           ack({ ok: true, feedback });
         }
         room.touched = time;
         maintain(room);
-        if (!room.closed) publish(room);
+        if (!room.closed && room.dirty) publish(room);
       } catch (error) {
         invalid.take(time);
         ack({ ok: false, error: error instanceof ActionError ? error.message : 'Unable to process that action.' });
@@ -295,6 +300,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
       const player = socket.data.player;
       if (!player) return;
       detach(player);
+      player.room.dirty = true;
       maintain(player.room);
       if (!player.room.closed) publish(player.room);
     });
@@ -311,7 +317,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
     }
     for (const room of rooms.values()) {
       maintain(room);
-      if (!room.closed) publish(room);
+      if (!room.closed && room.dirty) publish(room);
     }
   }, tickMs);
   interval.unref();

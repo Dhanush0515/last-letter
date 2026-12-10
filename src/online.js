@@ -41,7 +41,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         warnedDeadline = node.dataset.deadline;
         playSound('countdown');
       }
-      node.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      const display = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      if (node.textContent !== display) node.textContent = display;
     }
   }
 

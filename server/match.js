@@ -35,8 +35,9 @@ export class Match {
   constructor(settings, players, now = Date.now, customPack, previous) {
     this.settings = { ...settings };
     const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
-    const words = customPack ? [...(customPack.mix ? builtIn : []), ...customPack.words] : builtIn;
-    this.pool = [...new Map(words.map((word) => [answerKey(word), word])).values()];
+    this.pool = customPack?.mix
+      ? [...new Map([...builtIn, ...customPack.words].map((word) => [answerKey(word), word])).values()]
+      : customPack?.words ?? builtIn;
     this.players = players;
     this.now = now;
     this.previous = previous;
@@ -64,14 +65,14 @@ export class Match {
     return this.phase === 'words' && (this.setter === null || this.setter === id);
   }
 
-  setWord(id, word) {
+  setWord(id, word, time = this.now()) {
     requireAction(this.canSet(id) && !this.words.has(id), 'You cannot submit a word now.');
     word = typeof word === 'string' && word.length <= 90 ? formatWord(word) : '';
     requireAction(/^[a-zA-Z '\-.,!?]+$/.test(word)
       && answerKey(word).length >= 3 && word.trim().split(/\s+/).every((part) => part.length <= 32),
     'Use 3–90 letters and basic punctuation, with up to 32 characters per word.');
     this.words.set(id, word);
-    this.finishWordSelection(this.now());
+    this.finishWordSelection(time);
   }
 
   finishWordSelection(time) {
@@ -118,8 +119,7 @@ export class Match {
     this.turnDeadline = this.turn ? time + TURN_TIME : null;
   }
 
-  guess(id, { kind, value, roundId, turnVersion }) {
-    const time = this.now();
+  guess(id, { kind, value, roundId, turnVersion }, time = this.now()) {
     this.tick(time);
     requireAction(this.phase === 'play' && roundId === this.roundId, 'That round is closed.');
     const entry = this.entries.find(({ player }) => player.id === id);
@@ -170,24 +170,38 @@ export class Match {
   }
 
   tick(time = this.now()) {
-    if (this.phase === 'words') return this.finishWordSelection(time);
-    if (this.phase !== 'play') return;
+    if (this.phase === 'words') {
+      this.finishWordSelection(time);
+      return this.phase !== 'words';
+    }
+    if (this.phase !== 'play') return false;
+    let changed = false;
     for (const entry of this.entries) {
       const forfeitsAt = entry.player.disconnectedAt + GRACE;
-      if (!entry.player.connected && time >= forfeitsAt && forfeitsAt < this.deadline) {
-        entry.forfeited ||= !entry.engine || entry.engine.snapshot(forfeitsAt).outcome === 'playing';
+      if (!entry.forfeited && !entry.player.connected && time >= forfeitsAt && forfeitsAt < this.deadline &&
+          (!entry.engine || entry.engine.snapshot(forfeitsAt).outcome === 'playing')) {
+        entry.forfeited = true;
+        changed = true;
       }
     }
-    this.checkEnd(time);
-    if (this.phase !== 'play' || this.settings.mode !== 'turn') return;
+    if (changed || time >= this.deadline) {
+      this.checkEnd(time);
+      if (this.phase !== 'play') return true;
+    }
+    if (this.settings.mode !== 'turn') return changed;
     const acting = this.entries.find(({ player }) => player.id === this.turn);
     if (acting?.player.connected && time >= this.turnDeadline) {
       acting.lives--;
       this.checkEnd(time);
       if (this.phase === 'play') this.advanceTurn(time);
-    } else if (!acting?.player.connected) {
-      this.advanceTurn(time);
+      return true;
     }
+    if (!acting?.player.connected) {
+      const previous = this.turnVersion;
+      this.advanceTurn(time);
+      return changed || previous !== this.turnVersion;
+    }
+    return changed;
   }
 
   sharedTiles() {

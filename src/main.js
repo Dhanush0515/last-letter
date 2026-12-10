@@ -10,7 +10,6 @@ import { openCharacters } from './character-screen.js';
 import { answerKey } from './word-format.js';
 import { openPacks } from './pack-screen.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
-import { openOnline } from './online.js';
 import './style.css';
 import { ALPHABET, createRound } from './round.js';
 import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
@@ -42,6 +41,21 @@ function show(markup) {
   const moveFocus = app.hasChildNodes();
   app.innerHTML = markup;
   if (moveFocus) app.querySelector('h1')?.focus();
+}
+
+async function onlineRoute(mode, invite = '') {
+  show(`<section class="panel">
+    <button class="text-button" data-action="menu">← Main menu</button>
+    <h1 class="screen-title" tabindex="-1">ONLINE ARCADE</h1>
+    <p role="status">Connecting to the arcade…</p>
+  </section>`);
+  const screen = app.firstElementChild;
+  try {
+    const { openOnline } = await import('./online.js');
+    if (screen.isConnected) openOnline({ app, show, menu, mode, invite });
+  } catch {
+    if (screen.isConnected) screen.querySelector('[role="status"]').textContent = 'Online play could not load. Reload and try again.';
+  }
 }
 
 function menu() {
@@ -239,7 +253,7 @@ app.addEventListener('click', (event) => {
   if (action === 'characters') openCharacters({ app, show, menu });
   if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
-  if (action === 'duel' || action === 'party') openOnline({ app, show, menu, mode: action });
+  if (action === 'duel' || action === 'party') void onlineRoute(action);
   if (action === 'menu' && (!board || confirm('Abandon this solo round?'))) menu();
   if (action === 'help') openHelp({ app, show, menu });
   if (action === 'records') openRecords({ app, show, menu });
@@ -275,7 +289,7 @@ document.addEventListener('keydown', (event) => {
 
 const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
 if (/^[A-Z]{6}$/.test(invite) || sessionStorage.getItem('last-letter-session')) {
-  openOnline({ app, show, menu, mode: 'party', invite: /^[A-Z]{6}$/.test(invite) ? invite : '' });
+  void onlineRoute('party', /^[A-Z]{6}$/.test(invite) ? invite : '');
 } else {
   menu();
 }
