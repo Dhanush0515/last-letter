@@ -1,6 +1,6 @@
 {
   "name": "last-letter",
-  "version": "1.0.0",
+  "version": "1.1.0-dev.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,8 @@
     "preview": "node server/index.js",
     "test": "node --test",
     "start": "node server/index.js",
-    "test:load": "node scripts/local-load.mjs"
+    "test:load": "node scripts/local-load.mjs",
+    "audit:clues": "node scripts/clue-audit.mjs"
   },
   "devDependencies": {
     "vite": "^7.3.0"

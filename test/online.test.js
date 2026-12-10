@@ -17,17 +17,21 @@ const playerWord = (answer) => ({ entry: { answer, category: 'General English', 
 
 async function arcade(t, options = {}) {
   let time = 10_000;
-  const { http, io } = await createArcade({ roomOptions: { now: () => time, tickMs: 10, ...options } });
+  const { http, close } = await createArcade({ roomOptions: { now: () => time, tickMs: 10, ...options } });
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
   const url = `http://127.0.0.1:${http.address().port}`;
-  t.after(() => io.close());
+  const clients = [];
+  t.after(async () => {
+    for (const socket of clients) socket.disconnect();
+    await close();
+  });
   let count = 0;
 
   async function client() {
     let sequence = 0;
     const socket = connect(url, { forceNew: true, reconnection: false });
-    t.after(() => socket.disconnect());
+    clients.push(socket);
     const player = {
       socket,
       send(action, extra = {}) {

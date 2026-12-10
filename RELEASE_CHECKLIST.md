@@ -1,17 +1,13 @@
-# Last Letter v1.0.0 release
+# Last Letter v1.1.0 development checklist
 
-## Automated and local verification
+- [x] Preserve the v1.0.0 release and the existing reading phase.
+- [x] Implement the paid hint choice, rich custom pack compatibility, and validated player-selected riddles.
+- [x] Keep all 2,102 built-in answers and audit submitted clue pairs.
+- [ ] Write, review, and validate both clues for every entry. Current coverage: 299/2,102. Run `npm run audit:clues -- --require-complete`.
+- [ ] Set the stable version to 1.1.0 after the completeness gate passes.
+- [ ] Repeat the full production browser and multiplayer checks after completing the dictionary.
+- [ ] Validate a real Render staging match over HTTPS and WebSocket.
+- [ ] Test on physical mobile hardware and with a manual screen-reader pass.
+- [ ] Review and approve the merge, tag, and public deployment.
 
-- [x] Verify the branch contains RC commit `157a45d` and use the existing release PR.
-- [x] Confirm package, lockfile, and visible version match at 1.0.0.
-- [x] Confirm the test suite, dictionary checks, production build, and npm audit pass.
-- [x] Confirm local production health, metadata, assets, and solo and multiplayer smoke tests pass.
-- Track Node 22 and 24 builds in [the release PR checks](https://github.com/Dhanush0515/last-letter/pull/4/checks).
-
-## Manual release checks
-
-- [ ] Validate the Render Blueprint in staging, including HTTPS, the public preview URL, the assigned port, proxy behavior, WebSocket upgrade, and a real multiplayer match.
-- [ ] Play on a physical mobile device and do a manual screen-reader pass with VoiceOver or TalkBack.
-- [ ] Review staging results and approve the merge, tag, and public deployment.
-
-See [deployment and rollback instructions](README.md#deployment-and-rollback).
+See [PROGRESS.md](PROGRESS.md) for checkpoints and [deployment and rollback instructions](README.md#deployment-and-rollback). The v1.0 public deployment is unchanged.

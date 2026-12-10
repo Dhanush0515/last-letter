@@ -26,6 +26,7 @@ const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
 let soloId;
+let soloCustom;
 let clock;
 let previous;
 let board;
@@ -149,6 +150,7 @@ async function start() {
   previous = wordAnswer(entry);
   soloId = localId();
   const custom = typeof entry === 'string' ? undefined : entry;
+  soloCustom = Boolean(custom);
   const clue = clueFor(previous, custom?.category ?? settings.category, settings.clueMode, custom);
   const secondary = custom ? custom.secondary : secondaryClue(previous);
   const startedAt = now() + settings.readingSeconds * 1000;
@@ -277,7 +279,7 @@ function results(state) {
   playSound(win ? 'victory' : 'defeat');
   const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings),
     fastest: win ? state.elapsed : null, attempts: state.attempts, correct: state.correct,
-    difficulty: settings.difficulty, lives: state.remainingLives, custom: Boolean(settings.pack) });
+    difficulty: settings.difficulty, lives: state.remainingLives, custom: soloCustom });
   show(`
     <section class="panel results">
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>

@@ -26,6 +26,9 @@ export function validateEntry(input, { requireRiddle = false, maxAnswerLength = 
     throw new Error(`Use letters and up to ${maxAnswerLength} characters for the answer.`);
   }
 
+  if (requireRiddle && answer.split(' ').some((part) => part.length > 32)) {
+    throw new Error('Player-selected answers allow up to 32 characters per word.');
+  }
   const entry = { answer };
   for (const [field, label, limit] of [
     ['category', 'Category', 36], ['riddle', 'Starting riddle', 200], ['secondary', 'Extra clue', 180],
