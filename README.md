@@ -1,6 +1,6 @@
 # Last Letter
 
-Last Letter v0.9 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter v1.0.0 is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
 ## Local development
 
@@ -16,9 +16,9 @@ npm start
 
 Stop the developer server before running `npm start` on the same port. Both commands use `PORT` or default to 3000. The dev server combines Vite and Socket.IO on the same origin. The production server serves `dist/` and the Socket.IO endpoint; `GET /health` returns readiness. Checks use Node's test runner and real Socket.IO clients with a controlled clock.
 
-## Solo
+## Controls and solo play
 
-Choose a word pack, difficulty, 4–10 lives, and an optional timer. Click or type a letter to reveal every occurrence. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, and case.
+Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
 You can use one hint per round while you have at least two lives. It reveals a random hidden letter for one life. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
 
@@ -46,13 +46,16 @@ The speed window is the selected timer, or 90 seconds for untimed rounds. The se
 
 Independent round standings put finishers first, then sort by points and faster completion. Shared modes award 100 points for each distinct letter newly revealed by a correct guess, plus 300 for a correct full-word guess. The same letter cannot award points twice. Match standings sum round points and ties share a place. The final podium reflects match standings.
 
-## Deployment
+## Deployment and rollback
 
-The Blueprint defines one free Render Web Service. The build command installs locked dependencies and builds Vite. The start command runs `node server/index.js` directly so Render can signal the server for graceful shutdown. The server requires a production build and listens on Render's assigned `PORT`. `/health` returns a JSON health response. Startup and shutdown logs contain event names, safe status fields, and no player data or invitations.
+The [Render Blueprint](render.yaml) defines one free Node Web Service. It installs locked dependencies with `npm ci --include=dev`, runs `npm run build`, and starts `node server/index.js` on Render's assigned `PORT`. It uses Node 24.22.3 and checks `/health`. The server refuses to start if the production frontend is missing.
 
-The Socket.IO endpoint accepts its same origin, Render's `RENDER_EXTERNAL_URL`, and exact origins listed in optional comma-separated `ARCADE_ORIGINS`. Add custom HTTPS domains there when using a reverse proxy. Address limits use the socket peer by default. If your trusted ingress overwrites or reliably appends the client-address chain, set `TRUST_PROXY_HOPS` to the verified number of proxy hops and keep the service behind that ingress. Without that setting, clients behind a shared proxy or NAT share room-creation and join budgets.
+1. In Render, apply the Blueprint to the intended repository and branch, or configure a single staging Web Service with the same settings. Turn off automatic deploys if you want to promote a specific commit manually.
+2. Deploy the release commit to staging. Confirm `GET /health` returns `{"ok":true}`, the home page and social image load over HTTPS, and two separate browser sessions can join a room, play a round, and reconnect. In the browser network panel, verify Socket.IO upgrades to WebSocket.
+3. For the default Render hostname, Render supplies `RENDER_EXTERNAL_URL`. The server accepts that exact origin for Socket.IO and uses it for the canonical URL and social image. If a different HTTPS domain is primary, set `PUBLIC_SITE_URL` to its root URL and also add that origin to comma-separated `ARCADE_ORIGINS`. The latter takes exact origins without a trailing slash or path. The preview uses the configured public URL and omits room invitation codes.
+4. Keep one instance. By default, request limits use the socket peer address. Set `TRUST_PROXY_HOPS` only after verifying the number of trusted ingress hops and the forwarded address chain in staging. Confirm valid clients can connect through the intended origin and that an unrelated browser origin is rejected. Keep the previous healthy deployment available during promotion.
 
-Use one service instance. Rooms and session identifiers are in memory and are lost on process restart or service spin-down. Empty rooms expire after the reconnect window and inactive rooms after 30 minutes. Free Render services may sleep and take time to wake.
+If a production release fails, pause automatic deploys. In the Render service's dashboard, select the previous successful deployment and use **Rollback**. If the previous deploy is unavailable, manually deploy its known-good commit. Review the current environment variables and Blueprint settings separately. After rollback, check `/health`, reload the page in both clients, and play a new online round. A rollout or rollback ends rooms held in the old process.
 
 ## Structure
 
@@ -77,6 +80,24 @@ Select a pack in solo setup or as a private room host. A pack can replace the bu
 Display, volume, optional music, guest profile, and Hangman character choices stay in this browser. Synthesized effects and music start after a keyboard or pointer interaction. CRT scanlines and reduced motion are configurable, and the game also respects the operating system's reduced-motion setting.
 
 Player Records tracks finished solo rounds and online matches, including wins, losses, weighted guess accuracy, best score, fastest solve, and current and best solo win streaks. An online match records its cumulative score and counts first-place ties as wins. Unfinished games are excluded. The latest 20 games and 15 local achievements cover solo streaks, difficulty, speed, word packs, multiplayer wins, Party modes, and six-player rooms.
+
+## Privacy and data retention
+
+| Data | Where it stays |
+| --- | --- |
+| Preferences, guest profile, personal packs, achievements, and player records | Browser storage on this site. Clear the site's browser data to remove them. |
+| Reconnect credential | The current browser tab's session storage. It is removed on leaving or when resuming fails. The server rotates it on successful transfer and expires a disconnected session after 90 seconds. |
+| Online room settings, display names, avatars, guesses, words or packs submitted to a room, and scores | In server memory. Room members see profiles, progress, and results. Answers are revealed at round end. Server restarts clear all rooms. Rooms close when emptied, after all players have been disconnected for the reconnect window, or after 30 minutes of inactivity. |
+| Network address | Used temporarily for in-memory anti-abuse limits. The hosting provider may retain normal request and connection logs under its own policies. |
+
+There are no player accounts, advertising integrations, or built-in analytics. Application lifecycle logs record event names and safe status fields. Share room codes and invites only with intended players. Anyone with a code can try to join its lobby.
+
+## Known limitations and future ideas
+
+- Rooms are process-local and don't survive restarts or free-tier spin-down. Commit verification should use one Render instance. Free services may take time to wake.
+- Statistics and packs don't sync between browsers. Packs can be backed up through TXT or JSON export. Clearing the site's browser data removes local records and preferences.
+- Mobile browser and screen-reader behavior varies. See the [release checklist](RELEASE_CHECKLIST.md) for manual coverage still pending.
+- Possible follow-ups include additional locale-specific dictionaries and keyboard layouts, better invite-link handling on mobile, and expanded assistive-technology testing.
 
 ## Release checks
 

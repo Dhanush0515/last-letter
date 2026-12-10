@@ -1,12 +1,17 @@
-# v0.9 release checklist
+# Last Letter v1.0.0 release
 
-- [x] Verify the GitHub base and preserve the v0.6 checkpoint.
-- [x] Run existing and new automated tests and check runtime and build dependencies.
-- [x] Build and serve production assets with the Render entry point and assigned port. Check `/health` and graceful shutdown.
-- [x] Verify local multiplayer load and key browser flows from 320 to 1920 px.
-- [x] Audit dictionary spellings, formatting, duplicate keys, categories, and playable masks.
-- [ ] Confirm GitHub Actions runs on the pushed draft PR.
-- [ ] Validate a Render staging deployment with its HTTPS origin, proxy behavior, assigned port, WebSocket upgrade, and a real multiplayer match.
-- [ ] Complete a manual pass with VoiceOver or TalkBack and a physical mobile device before the v1.0 tag.
+## Automated and local verification
 
-See [PROGRESS.md](PROGRESS.md) for local results. Rooms are process-local, and browser preferences and records stay on their originating browser.
+- [x] Verify the branch contains RC commit `157a45d` and use the existing release PR.
+- [x] Confirm package, lockfile, and visible version match at 1.0.0.
+- [ ] Confirm the test suite, dictionary checks, production build, and npm audit pass.
+- [ ] Confirm local production health, metadata, assets, and solo and multiplayer smoke tests pass.
+- [ ] Confirm GitHub Actions passes on the release head.
+
+## Manual release checks
+
+- [ ] Validate the Render Blueprint in staging, including HTTPS, the public preview URL, the assigned port, proxy behavior, WebSocket upgrade, and a real multiplayer match.
+- [ ] Play on a physical mobile device and do a manual screen-reader pass with VoiceOver or TalkBack.
+- [ ] Review staging results and approve the merge, tag, and public deployment.
+
+See [deployment and rollback instructions](README.md#deployment-and-rollback).

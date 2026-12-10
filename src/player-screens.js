@@ -20,6 +20,15 @@ export function openHelp(context) {
   </div>`);
 }
 
+export function openPrivacy(context) {
+  screen(context, 'PRIVACY', `<div class="guide">
+    <section><h2>On this browser</h2><p>Your statistics, recent matches, achievements, personal word packs, guest profile, and settings are stored in this browser. Clear this site's data to remove them. Browser data and statistics do not sync across devices.</p></section>
+    <section><h2>During online play</h2><p>The game server temporarily keeps room settings, guest names, match progress, and words submitted for play in memory. Other players see your guest profile and match results. Answers are revealed at the end of the round.</p></section>
+    <section><h2>Invitations and reconnects</h2><p>Anyone with the room code can try to join its lobby. Your current tab temporarily stores a credential so you can reconnect within 90 seconds. Rooms expire after inactivity or when the server restarts.</p></section>
+    <section><h2>Connection data</h2><p>The game temporarily uses network addresses to limit abuse. The host may also keep normal connection logs. Last Letter has no game accounts, advertising integrations, or built-in analytics.</p></section>
+  </div>`);
+}
+
 export function openRecords(context) {
   const stats = records();
   const values = [

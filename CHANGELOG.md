@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0
+
+- Added original pixel-art branding, a favicon, descriptive screen titles, and a social sharing image with deployment-aware URLs.
+- Published in-game privacy information and documented controls, temporary room data, browser-local records, Render deployment, and rollback.
+- Retained all five gameplay modes, 2,102 dictionary entries, and the multiplayer safeguards from the release candidate.
+
 ## 0.9.0 — Release candidate
 
 - Verified Socket.IO browser origins, rotated reconnect credentials, and rejected stale actions and duplicate normalized guest names within a room. Added request and allocation bounds and updated the WebSocket dependency.

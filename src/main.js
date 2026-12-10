@@ -1,5 +1,5 @@
 import { localId, readStored, SESSION_KEY } from './browser-storage.js';
-import { openHelp, openRecords } from './player-screens.js';
+import { openHelp, openPrivacy, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
 import { independentScore } from './scoring.js';
 import { playSound, unlockAudio } from './audio.js';
@@ -88,6 +88,7 @@ function menu() {
         <button class="text-button" data-action="settings">Settings</button>
         <button class="text-button" data-action="help">How to play</button>
         <button class="text-button" data-action="records">Player records</button>
+        <button class="text-button" data-action="privacy">Privacy</button>
       </nav>
     </section>`, 'Last Letter — Hangman Arcade');
   drawArcade(app.querySelector('canvas'), 6, 6, getCharacter());
@@ -259,6 +260,7 @@ app.addEventListener('click', (event) => {
   if (action === 'duel' || action === 'party') void onlineRoute(action);
   if (action === 'menu' && (!board || confirm('Abandon this solo round?'))) menu();
   if (action === 'help') openHelp({ app, show, menu });
+  if (action === 'privacy') openPrivacy({ app, show, menu });
   if (action === 'records') openRecords({ app, show, menu });
   if (action === 'replay') start();
   if (action === 'hint') guess('hint');
