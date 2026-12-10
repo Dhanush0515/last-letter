@@ -5,9 +5,9 @@ import { io as connect } from 'socket.io-client';
 import { createArcade } from '../server/index.js';
 import { independentScore } from '../server/match.js';
 
-async function arcade(t) {
+async function arcade(t, options = {}) {
   let time = 10_000;
-  const { http, io } = await createArcade({ roomOptions: { now: () => time, tickMs: 10 } });
+  const { http, io } = await createArcade({ roomOptions: { now: () => time, tickMs: 10, ...options } });
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
   const url = `http://127.0.0.1:${http.address().port}`;
@@ -92,7 +92,7 @@ test('room limits, private invitations, validated host settings, and removal', a
   assert(!JSON.stringify(host.state).includes(guest.token));
   const outside = await client();
   const details = { code: host.state.code, name: 'Extra', avatar: 'bat' };
-  await outside.reject('join', details, /full/i);
+  await outside.reject('join', details, /could not join/i);
   await outside.reject('start', {}, /join/i);
   await guest.reject('settings', { settings: { lives: 4 } }, /host/i);
   await host.reject('settings', { settings: { lives: 3 } }, /invalid/i);
@@ -232,7 +232,7 @@ test('abandoned rooms expire, and timed shared rounds preserve equal ranks', asy
   guest.socket.disconnect();
   advance(30 * 60_000);
   const outsider = await client();
-  await outsider.reject('join', { code, name: 'Late guest', avatar: 'cat' }, /not found|unavailable/i);
+  await outsider.reject('join', { code, name: 'Late guest', avatar: 'cat' }, /could not join/i);
   await outsider.reject('resume', { token: host.token }, /expired/i);
 });
 
@@ -356,4 +356,31 @@ test('malformed actions return bounded errors and socket handshakes verify brows
   const response = await fetch(`${url}/health`);
   assert.match(response.headers.get('content-security-policy'), /default-src 'self'/);
   assert.equal(response.headers.get('referrer-policy'), 'same-origin');
+});
+
+test('room capacity and invalid-action budgets recover without replacing sockets', async (t) => {
+  const { client, room, advance } = await arcade(t, { maxRooms: 1 });
+  const [host] = await room('shared', 1);
+  const guest = await client();
+  const profile = { name: 'Next guest', avatar: 'robot' };
+  await guest.reject('create', profile, /arcade is full/i);
+  for (let i = 0; i < 9; i++) await guest.reject('unknown', {}, /join/i);
+  await guest.reject('join', { ...profile, code: host.state.code }, /too many actions/i);
+  advance(10_000);
+  await guest.ok('join', { ...profile, code: host.state.code });
+});
+
+test('active matches revoke expired reconnect sessions and idle sockets close', async (t) => {
+  const { client, room, setup, advance } = await arcade(t);
+  const [host, guest] = await room('duel');
+  await setup([host, guest], { rounds: 1 });
+  const idle = await client();
+  const idleClosed = once(idle.socket, 'disconnect');
+  guest.socket.disconnect();
+  await host.until(({ players }) => players.some(({ id, connected }) => id === guest.state.self && !connected));
+  advance(121_000);
+  await idleClosed;
+  const replacement = await client();
+  await replacement.reject('resume', { token: guest.token }, /expired/i);
+  assert(host.socket.connected);
 });

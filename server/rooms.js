@@ -1,3 +1,4 @@
+import { addressBudgets, clientAddress, windowBudget } from './limits.js';
 import { validCharacter } from '../src/characters.js';
 import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -8,6 +9,8 @@ import { ActionError, GRACE, Match, requireAction } from './match.js';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const IDLE = 30 * 60_000;
 const MAX_ROOMS = 500;
+const UNJOINED_IDLE = 120_000;
+const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
 const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints']);
@@ -24,14 +27,20 @@ function settingsFrom(current, input) {
   return { mode, category, difficulty, lives, seconds, rounds, source, hints };
 }
 
-export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
+export function registerRooms(io, { now = Date.now, tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0 } = {}) {
   const rooms = new Map();
   const sessions = new Map();
+  const addressLimits = addressBudgets();
+  let nextSweep = 0;
 
   function publish(room) {
     const players = room.players.map(({ id, name, avatar, character, connected, ready }) => ({ id, name, avatar, character, connected, ready }));
     for (const player of room.players) {
       if (!player.connected) continue;
+      if (player.socket.conn.writeBuffer.length >= 64) {
+        player.socket.conn.close();
+        continue;
+      }
       const view = {
         code: room.code, lobbyId: room.lobbyId, self: player.id, host: room.host, settings: room.settings, players,
         customPack: room.customPack ? { name: room.customPack.name, count: room.customPack.words.length, mix: room.customPack.mix } : null,
@@ -48,7 +57,10 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
 
   function detach(player, event) {
     if (event) player.socket?.emit('room:closed', event);
-    if (player.socket) player.socket.data.player = null;
+    if (player.socket) {
+      player.socket.data.player = null;
+      player.socket.data.unjoinedSince = now();
+    }
     player.socket = null;
     player.connected = false;
     player.disconnectedAt = now();
@@ -68,9 +80,12 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
   function maintain(room) {
     const time = now();
     if (room.closed) return;
-    if (!room.match) {
-      for (const player of [...room.players]) {
-        if (!player.connected && time - player.disconnectedAt >= GRACE) remove(room, player);
+    for (const player of [...room.players]) {
+      if (player.connected || time - player.disconnectedAt < GRACE) continue;
+      if (!room.match) remove(room, player);
+      else if (player.token !== null) {
+        sessions.delete(player.token);
+        player.token = null;
       }
     }
     if (!room.players.length || time - room.touched >= IDLE ||
@@ -112,24 +127,29 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
   }
 
   io.on('connection', (socket) => {
-    let budget = 40;
+    const address = clientAddress(socket.request, trustedHops);
+    const general = windowBudget(60, 10_000);
+    const guesses = windowBudget(24, 5_000);
+    const invalid = windowBudget(10, 10_000);
     let latestSequence = 0;
-    let windowStart = now();
+    socket.data.unjoinedSince = now();
     socket.on('room:action', (input, ack) => {
+      const time = now();
+      const admitted = general.take(time);
       if (typeof ack !== 'function') return;
+      if (!admitted || invalid.blocked(time)) return ack({ ok: false, error: 'Too many actions. Try again shortly.' });
       try {
-        const time = now();
-        if (time - windowStart >= 1000) {
-          budget = 40;
-          windowStart = time;
-        }
-        requireAction(budget-- > 0, 'Too many actions. Try again shortly.');
         requireAction(record(input) && typeof input.action === 'string' && input.action.length <= 16, 'Invalid action.');
         requireAction(Number.isSafeInteger(input.sequence) && input.sequence > latestSequence, 'Action already handled. Refresh the room if needed.');
         latestSequence = input.sequence;
         const { action } = input;
+        if (['create', 'join', 'resume'].includes(action) && !addressLimits.take(address, action, time)) {
+          return ack({ ok: false, error: 'Too many room requests. Try again in a minute.' });
+        }
+        if (action === 'guess' && !guesses.take(time)) return ack({ ok: false, error: 'Guessing too quickly. Try again shortly.' });
         let player = socket.data.player;
         let room = player?.room;
+        if (room && !room.actions.take(time)) return ack({ ok: false, error: 'The room is busy. Try again shortly.' });
         if (room) maintain(room);
         if (action === 'resume') {
           requireAction(!socket.data.player, 'Already in a room.');
@@ -152,21 +172,20 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
           const character = input.character ?? 'classic';
           requireAction(validCharacter(character), 'Choose a valid Hangman character.');
           if (action === 'create') {
-            requireAction(rooms.size < MAX_ROOMS, 'The arcade is full. Try again later.');
+            requireAction(rooms.size < maxRooms, 'The arcade is full. Try again later.');
             const settings = settingsFrom(defaultSettings, { mode: input.mode ?? 'duel' });
             let code;
             do {
               code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
             } while (rooms.has(code));
-            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time };
+            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time, actions: windowBudget(180, 10_000) };
             rooms.set(code, room);
           } else {
             requireAction(typeof input.code === 'string' && /^[a-z]{6}$/i.test(input.code), 'Enter a six-letter room code.');
             room = rooms.get(input.code.toUpperCase());
-            requireAction(room, 'Room not found.');
+            requireAction(room, JOIN_DENIED);
             maintain(room);
-            requireAction(!room.closed && !room.match, 'Room unavailable or match already started.');
-            requireAction(room.players.length < (room.settings.mode === 'duel' ? 2 : 6), 'Room is full.');
+            requireAction(!room.closed && !room.match && room.players.length < (room.settings.mode === 'duel' ? 2 : 6), JOIN_DENIED);
           }
           requireAction(!room.players.some((member) => guestKey(member.name) === guestKey(name)), 'That guest name is already in this room.');
           player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false };
@@ -188,6 +207,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
                 detach(player);
                 player.disconnectedAt = time - GRACE;
                 sessions.delete(player.token);
+                player.token = null;
               }
               break;
             case 'settings':
@@ -266,6 +286,7 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
         maintain(room);
         if (!room.closed) publish(room);
       } catch (error) {
+        invalid.take(time);
         ack({ ok: false, error: error instanceof ActionError ? error.message : 'Unable to process that action.' });
       }
     });
@@ -280,11 +301,24 @@ export function registerRooms(io, { now = Date.now, tickMs = 250 } = {}) {
   });
 
   const interval = setInterval(() => {
+    const time = now();
+    if (time >= nextSweep) {
+      nextSweep = time + 10_000;
+      addressLimits.prune(time);
+      for (const socket of io.sockets.sockets.values()) {
+        if (!socket.data.player && time - socket.data.unjoinedSince >= UNJOINED_IDLE) socket.disconnect(true);
+      }
+    }
     for (const room of rooms.values()) {
       maintain(room);
       if (!room.closed) publish(room);
     }
   }, tickMs);
   interval.unref();
-  return () => clearInterval(interval);
+  return () => {
+    clearInterval(interval);
+    sessions.clear();
+    rooms.clear();
+    addressLimits.clear();
+  };
 }

@@ -8,10 +8,14 @@ import { registerRooms } from './rooms.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-export async function createArcade({ dev = false, roomOptions, allowedOrigins = [] } = {}) {
+export async function createArcade({ dev = false, roomOptions, allowedOrigins = [], maxConnections = 3500 } = {}) {
   const app = express();
   const http = createServer(app);
-  const io = new Server(http, { maxHttpBufferSize: 16384 });
+  const io = new Server(http, {
+    maxHttpBufferSize: 16 * 1024,
+    connectTimeout: 15_000,
+    allowRequest: (_request, reply) => reply(null, io.engine.clientsCount < maxConnections),
+  });
   io.engine.use(originPolicy(allowedOrigins));
   const stopRooms = registerRooms(io, roomOptions);
   app.disable('x-powered-by');
@@ -36,7 +40,9 @@ export async function createArcade({ dev = false, roomOptions, allowedOrigins = 
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const allowedOrigins = [process.env.RENDER_EXTERNAL_URL, ...(process.env.ARCADE_ORIGINS ?? '').split(',').map((value) => value.trim())];
-  const { http } = await createArcade({ dev: process.argv.includes('--dev'), allowedOrigins });
+  const trustedHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+  if (!Number.isInteger(trustedHops) || trustedHops < 0 || trustedHops > 8) throw new Error('Invalid TRUST_PROXY_HOPS.');
+  const { http } = await createArcade({ dev: process.argv.includes('--dev'), allowedOrigins, roomOptions: { trustedHops } });
   const port = Number(process.env.PORT ?? 3000);
   http.listen(port, '0.0.0.0', () => console.log(`Last Letter listening on port ${port}`));
 }
