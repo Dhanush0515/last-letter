@@ -73,15 +73,22 @@ async function arcade(t, options = {}) {
     return players;
   }
 
-  async function setup(players, settings) {
+  async function setup(players, settings, { holdReading = false } = {}) {
     const [host] = players;
     await host.ok('settings', { settings });
     await Promise.all(players.map((player) => player.ok('ready', { ready: true })));
     await host.until((state) => state.players.every(({ ready }) => ready));
     await host.ok('start');
-    await Promise.all(players.map((player) => player.until(({ match }) => match?.phase === 'words' || match?.phase === 'play')));
+    await Promise.all(players.map((player) => player.until(({ match }) => match?.phase === 'words' || match?.phase === 'reading')));
+    if (!holdReading && host.state.match.phase === 'reading') await finishReading(players);
   }
-  return { room, client, setup, advance: (ms) => { time += ms; }, url };
+
+  async function finishReading(players) {
+    const states = await Promise.all(players.map((player) => player.until(({ match }) => match?.phase === 'reading')));
+    time = states[0].match.deadline;
+    await Promise.all(players.map((player) => player.until(({ match }) => match?.phase === 'play')));
+  }
+  return { room, client, setup, finishReading, advance: (ms) => { time += ms; }, url };
 }
 
 test('room limits, private invitations, validated host settings, and removal', async (t) => {
@@ -105,7 +112,7 @@ test('room limits, private invitations, validated host settings, and removal', a
 });
 
 test('1v1 private player submissions, synchronized rounds, scoring, and rematches', async (t) => {
-  const { room, setup, advance } = await arcade(t);
+  const { room, setup, advance, finishReading } = await arcade(t);
   const players = await room('duel');
   const [host, guest] = players;
   await setup(players, { rounds: 3, source: 'players', lives: 4, seconds: 30 });
@@ -114,7 +121,7 @@ test('1v1 private player submissions, synchronized rounds, scoring, and rematche
   await guest.until(({ match }) => match.submitted.length === 1);
   assert(!JSON.stringify(guest.state).includes('Secret Alpha'));
   await guest.ok('word', { value: 'Private Beta' });
-  await Promise.all(players.map((p) => p.until(({ match }) => match.phase === 'play')));
+  await finishReading(players);
   assert.equal(host.state.match.deadline, guest.state.match.deadline);
   for (const player of players) {
     const serialized = JSON.stringify(player.state);
@@ -141,7 +148,7 @@ test('1v1 private player submissions, synchronized rounds, scoring, and rematche
   for (const number of [2, 3]) {
     await Promise.all(players.map((p) => p.until(({ match }) => match.number === number && match.phase === 'words')));
     advance(60_000);
-    await Promise.all(players.map((p) => p.until(({ match }) => match.phase === 'play')));
+    await finishReading(players);
     advance(30_000);
     await host.until(({ match }) => ['results', 'final'].includes(match.phase));
     await host.ok(number === 3 ? 'rematch' : 'next');
@@ -151,12 +158,12 @@ test('1v1 private player submissions, synchronized rounds, scoring, and rematche
 });
 
 test('independent party players share an answer and keep guesses and progress private', async (t) => {
-  const { room, setup, advance } = await arcade(t);
+  const { room, setup, advance, finishReading } = await arcade(t);
   const players = await room('independent', 3);
   const [setter, first, second] = players;
   await setup(players, { source: 'players', rounds: 1, hints: false });
   await setter.ok('word', { value: 'Cocoa' });
-  await Promise.all(players.map((p) => p.until(({ match }) => match.phase === 'play')));
+  await finishReading(players);
   assert.equal(setter.state.match.spectator, true);
   await setter.reject('guess', { kind: 'word', value: 'Cocoa' }, /spectating/i);
   await first.reject('guess', { kind: 'hint' }, /disabled/i);
@@ -174,12 +181,12 @@ test('independent party players share an answer and keep guesses and progress pr
 });
 
 test('shared-board race awards one reveal for simultaneous guesses and rejects repeat misses', async (t) => {
-  const { room, setup } = await arcade(t);
+  const { room, setup, finishReading } = await arcade(t);
   const players = await room('shared', 3);
   const [setter, first, second] = players;
   await setup(players, { source: 'players', rounds: 1, lives: 4 });
   await setter.ok('word', { value: 'Banana' });
-  await Promise.all(players.map((p) => p.until(({ match }) => match.phase === 'play')));
+  await finishReading(players);
   const move = (player, kind, value) => player.ok('guess', { kind, value });
   const outcomes = await Promise.all([move(first, 'letter', 'A'), move(second, 'letter', 'A')]);
   assert.deepEqual(outcomes.map(({ feedback }) => feedback).sort(), ['correct', 'repeat']);
@@ -245,7 +252,7 @@ test('independent score caps at 1000 and uses a 90-second untimed speed window',
 });
 
 test('only hosts upload valid room word packs and clients see metadata until results', async (t) => {
-  const { room, setup, advance } = await arcade(t);
+  const { room, setup, advance, finishReading } = await arcade(t);
   const players = await room('duel');
   const [host, guest] = players;
   const customPack = { name: 'Arcade pack', words: ['Purple Quasar', 'Vivid Galaxy'], mix: false };
@@ -263,7 +270,7 @@ test('only hosts upload valid room word packs and clients see metadata until res
   const first = await host.until(({ match }) => match.phase === 'results');
   assert(customPack.words.includes(first.match.report[0].answer));
   await host.ok('next');
-  await host.until(({ match }) => match.phase === 'play');
+  await finishReading(players);
   advance(30_000);
   const second = await host.until(({ match }) => match.phase === 'results');
   assert.notEqual(second.match.report[0].answer, first.match.report[0].answer);
@@ -284,7 +291,7 @@ test('Hangman character selection is validated, visible to peers, and restored o
 });
 
 test('six players can complete a shared race on a private pack and rematch without an immediate repeat', async (t) => {
-  const { room, setup, advance } = await arcade(t);
+  const { room, setup, advance, finishReading } = await arcade(t);
   const players = await room('shared', 6);
   const [host, guest] = players;
   const words = ['Cocoa', 'Booth'];
@@ -307,7 +314,8 @@ test('six players can complete a shared race on a private pack and rematch witho
   await host.until(({ match }) => match.phase === 'final');
   const rematchRequests = await Promise.all([host.send('rematch'), host.send('rematch')]);
   assert.equal(rematchRequests.filter(({ ok }) => ok).length, 1);
-  await host.until(({ match: current }) => current.phase === 'play' && current.matchId !== match.matchId);
+  await finishReading(players);
+  assert.notEqual(host.state.match.matchId, match.matchId);
   advance(30_000);
   const next = await host.until(({ match }) => match.phase === 'final');
   assert.notEqual(next.match.report[0].answer, match.report[0].answer);
@@ -388,12 +396,12 @@ test('active matches revoke expired reconnect sessions and idle sockets close', 
 });
 
 test('simultaneous final words award one completion and a reconnect preserves final results', async (t) => {
-  const { room, setup, client } = await arcade(t);
+  const { room, setup, client, finishReading } = await arcade(t);
   const players = await room('shared', 3);
   const [host, first, second] = players;
   await setup(players, { source: 'players', rounds: 1 });
   await host.ok('word', { value: 'Cocoa' });
-  await Promise.all(players.map((player) => player.until(({ match }) => match.phase === 'play')));
+  await finishReading(players);
   const answers = await Promise.all([first, second].map((player) => player.send('guess', { kind: 'word', value: 'Cocoa' })));
   assert.equal(answers.filter(({ ok }) => ok).length, 1);
   const { match } = await host.until(({ match }) => match.phase === 'final');
@@ -418,7 +426,7 @@ test('a guess at the deadline cannot score even when its payload suggests an ear
 });
 
 test('a departed setter is skipped and simultaneous start requests change state once', async (t) => {
-  const { room, advance } = await arcade(t);
+  const { room, advance, finishReading } = await arcade(t);
   const players = await room('turn', 3);
   const [host, first, second] = players;
   await host.ok('settings', { settings: { source: 'players', seconds: 30, rounds: 1 } });
@@ -428,7 +436,8 @@ test('a departed setter is skipped and simultaneous start requests change state 
   assert.equal(starts.filter(({ ok }) => ok).length, 1);
   await host.until(({ match }) => match.phase === 'words');
   await host.ok('leave');
-  await first.until(({ match, host, self }) => match.phase === 'play' && host === self);
+  await first.until(({ match, host, self }) => match.phase === 'reading' && host === self);
+  await finishReading([first, second]);
   assert.equal(first.state.match.turn, first.state.self);
   await first.ok('guess', { kind: 'hint' });
   await second.until(({ match }) => match.turn === second.state.self);
@@ -472,4 +481,88 @@ test('oversized application packets are rejected by the socket transport', async
   socket.emit('room:action', { action: 'create', sequence: 1, name: 'Z'.repeat(17 * 1024), avatar: 'ghost' });
   await disconnected;
   assert.equal(socket.connected, false);
+});
+
+
+for (const mode of ['duel', 'independent', 'turn', 'shared']) {
+  test(`${mode} gates guesses and gives every player the full synchronized round timer`, async (t) => {
+    const { room, setup, advance } = await arcade(t);
+    const players = await room(mode);
+    const [host, guest] = players;
+    await host.reject('settings', { settings: { readingSeconds: 4 } }, /invalid/i);
+    await host.reject('settings', { settings: { readingSeconds: 11 } }, /invalid/i);
+    await host.reject('settings', { settings: { clueMode: 'unsupported' } }, /invalid/i);
+    const readingSeconds = mode === 'duel' ? 8 : mode === 'shared' ? 10 : 5;
+    const clueMode = mode === 'shared' ? 'category' : 'both';
+    const settings = { rounds: 3, seconds: 30, clueMode };
+    if (mode !== 'duel') settings.readingSeconds = readingSeconds;
+    await setup(players, settings, { holdReading: true });
+    const { match: reading, serverTime } = host.state;
+    assert.equal(reading.deadline - serverTime, readingSeconds * 1000);
+    assert.equal(reading.deadline, guest.state.match.deadline);
+    assert.deepEqual(reading.clue, guest.state.match.clue);
+    assert.equal(reading.clue.category, 'General English');
+    if (clueMode === 'category') assert.equal(reading.clue.riddle, null);
+    else assert.equal(typeof reading.clue.riddle, 'string');
+    assert.equal(reading.canGuess, false);
+    assert.equal(reading.hint, false);
+    assert(!Object.hasOwn(reading, 'tiles'));
+
+    advance(readingSeconds * 1000 - 1);
+    await host.reject('guess', { kind: 'letter', value: 'E' }, /reading countdown/i);
+    await guest.reject('guess', { kind: 'word', value: 'Apple' }, /reading countdown/i);
+    await host.reject('guess', { kind: 'hint' }, /reading countdown/i);
+    advance(1);
+    const [first, second] = await Promise.all(players.map((player) => player.until(({ match }) => match.phase === 'play')));
+    assert.equal(first.match.deadline, second.match.deadline);
+    assert.equal(first.match.startedAt, reading.deadline);
+    assert.equal(first.match.deadline - first.match.startedAt, 30_000);
+    assert.deepEqual(first.match.clue, reading.clue);
+    assert(first.match.progress.every(({ lives, points }) => lives === 6 && points === 0));
+    assert.equal(first.match.hint, true);
+    if (mode === 'turn') assert.equal(first.match.turnDeadline, reading.deadline + 15_000);
+
+    advance(30_000);
+    await host.until(({ match }) => match.phase === 'results');
+    await host.ok('next');
+    await guest.until(({ match }) => match.number === 2 && match.phase === 'reading');
+    await guest.reject('guess', { kind: 'hint', roundId: reading.roundId }, /closed/i);
+  });
+}
+
+test('duel displays the assigned private riddle and reconnect preserves both phase deadlines', async (t) => {
+  const { room, setup, advance, client } = await arcade(t);
+  const [host, guest] = await room('duel');
+  await setup([host, guest], { source: 'players', clueMode: 'riddle', readingSeconds: 5, seconds: 60 });
+  await host.ok('word', { value: 'Apple' });
+  await guest.ok('word', { value: 'Lantern' });
+  const first = await host.until(({ match }) => match.phase === 'reading');
+  const second = await guest.until(({ match }) => match.phase === 'reading');
+  assert.match(first.match.clue.riddle, /island of light/);
+  assert.match(second.match.clue.riddle, /tiny star/);
+  assert.equal(first.match.clue.category, null);
+  assert(!JSON.stringify(second.match).includes('Apple'));
+  advance(2000);
+  guest.socket.disconnect();
+  await host.until(({ players }) => players.some(({ id, connected }) => id === guest.state.self && !connected));
+
+  const restored = await client();
+  const { token } = await restored.ok('resume', { token: guest.token });
+  const during = await restored.until(({ match }) => match.phase === 'reading');
+  assert.deepEqual(during.match.clue, second.match.clue);
+  assert.equal(during.match.deadline, second.match.deadline);
+  assert.equal(during.match.deadline - during.serverTime, 3000);
+  await restored.reject('guess', { kind: 'hint' }, /reading countdown/i);
+
+  advance(4000);
+  const live = await restored.until(({ match }) => match.phase === 'play');
+  assert.equal(live.match.startedAt, second.match.deadline);
+  assert.equal(live.match.deadline - live.serverTime, 59_000);
+  restored.socket.disconnect();
+  await host.until(({ players }) => players.some(({ id, connected }) => id === guest.state.self && !connected));
+  const retry = await client();
+  await retry.ok('resume', { token });
+  const again = await retry.until(({ match }) => match.phase === 'play');
+  assert.equal(again.match.deadline, live.match.deadline);
+  assert.deepEqual(again.match.clue, live.match.clue);
 });

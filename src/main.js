@@ -1,3 +1,5 @@
+import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
+import { clueFor, DEFAULT_CLUE_SETTINGS } from './clues.js';
 import { localId, readStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openPrivacy, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
@@ -19,7 +21,7 @@ import { drawArcade, react } from './art.js';
 const app = document.querySelector('#app');
 document.querySelector('.version').textContent = `V${version}`;
 applyDisplay();
-const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0 };
+const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, ...DEFAULT_CLUE_SETTINGS };
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
@@ -27,6 +29,8 @@ let soloId;
 let clock;
 let previous;
 let board;
+let reading = false;
+const now = () => performance.now();
 document.addEventListener('pointerdown', unlockAudio);
 document.addEventListener('keydown', unlockAudio);
 document.addEventListener('click', (event) => {
@@ -39,6 +43,7 @@ document.addEventListener('click', (event) => {
 function show(markup, title) {
   clearInterval(clock);
   board = null;
+  reading = false;
   const moveFocus = app.hasChildNodes();
   app.innerHTML = markup;
   const heading = app.querySelector('h1');
@@ -109,6 +114,7 @@ function configure() {
           <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
+          ${clueSettings(settings)}
           <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
           <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
         </div>
@@ -123,16 +129,37 @@ function start() {
   const pool = !pack ? builtIn : settings.mix ? [...new Map([...builtIn, ...pack.words].map((word) => [answerKey(word), word])).values()] : pack.words;
   previous = pickFrom(pool, previous);
   soloId = localId();
+  const category = pack && !settings.mix ? pack.name : settings.category;
+  const clue = clueFor(previous, category, settings.clueMode);
+  const startedAt = now() + settings.readingSeconds * 1000;
+  show(`<section class="panel">
+    <button class="text-button" data-action="menu">← Main menu</button>
+    <h1 class="screen-title" tabindex="-1">GET READY</h1>
+    ${readingDisplay(clue, startedAt)}
+  </section>`, 'Get Ready — Last Letter');
+  reading = true;
+  const countdown = app.querySelector('[data-reading-clock]');
+  const tick = () => {
+    const remaining = startedAt - now();
+    if (remaining <= 0) beginSolo(clue, startedAt);
+    else updateReadingClock(countdown, remaining);
+  };
+  clock = setInterval(tick, 100);
+  tick();
+}
+
+function beginSolo(clue, startedAt) {
   playSound('start');
-  round = createRound({ ...settings, answer: previous });
+  round = createRound({ ...settings, answer: previous }, { now, startedAt });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>
-      <h1 class="screen-title" tabindex="-1">${escapeHtml((pack && !settings.mix ? pack.name : settings.category).toUpperCase())}</h1>
+      <h1 class="screen-title" tabindex="-1">SOLO ROUND</h1>
       <div class="hud">
         <span>${settings.difficulty.toUpperCase()}</span>
         <span id="lives"></span><span id="timer"></span>
       </div>
+      ${clueDisplay(clue)}
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <div id="word" class="word" role="img"></div>
       <p id="feedback" class="feedback" role="status">Select a letter or type on your keyboard.</p>
@@ -148,6 +175,7 @@ function start() {
         <button id="hint" data-action="hint">HINT · −1 LIFE</button>
       </div>
     </section>`, 'Solo Round — Last Letter');
+  bindRiddle(app.querySelector('#starting-riddle'));
   board = {
     canvas: app.querySelector('canvas'),
     feedback: app.querySelector('#feedback'),
@@ -243,6 +271,7 @@ function results(state) {
 }
 
 function guess(action, value) {
+  if (!board) return;
   const feedback = round.apply(action, value);
   if (['correct', 'incorrect', 'hint'].includes(feedback)) playSound(feedback);
   renderRound(feedback);
@@ -258,7 +287,7 @@ app.addEventListener('click', (event) => {
   if (action === 'packs') openPacks({ app, show, menu });
   if (action === 'configure') configure();
   if (action === 'duel' || action === 'party') void onlineRoute(action);
-  if (action === 'menu' && (!board || confirm('Abandon this solo round?'))) menu();
+  if (action === 'menu' && ((!board && !reading) || confirm('Abandon this solo round?'))) menu();
   if (action === 'help') openHelp({ app, show, menu });
   if (action === 'privacy') openPrivacy({ app, show, menu });
   if (action === 'records') openRecords({ app, show, menu });
@@ -277,6 +306,8 @@ app.addEventListener('submit', (event) => {
       difficulty: data.get('difficulty'),
       lives: Number(data.get('lives')),
       seconds: Number(data.get('seconds')),
+      readingSeconds: Number(data.get('readingSeconds')),
+      clueMode: data.get('clueMode'),
     });
     start();
   } else if (event.target.id === 'word-guess') {

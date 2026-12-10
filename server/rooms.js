@@ -1,3 +1,4 @@
+import { CLUE_MODES, DEFAULT_CLUE_SETTINGS, READING_SECONDS } from '../src/clues.js';
 import { addressBudgets, clientAddress, windowBudget } from './limits.js';
 import { validCharacter } from '../src/characters.js';
 import { validatePack } from '../src/packs.js';
@@ -13,18 +14,19 @@ const UNJOINED_IDLE = 120_000;
 const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
-const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode']);
 const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
-  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true };
+  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS };
 
 function settingsFrom(current, input) {
-  const { mode, category, difficulty, lives, seconds, rounds, source, hints } = { ...current, ...input };
+  const { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode } = { ...current, ...input };
   requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && CATEGORIES.includes(category) && DIFFICULTIES.includes(difficulty)
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
-    && ['computer', 'players'].includes(source) && typeof hints === 'boolean', 'Invalid room settings.');
-  return { mode, category, difficulty, lives, seconds, rounds, source, hints };
+    && ['computer', 'players'].includes(source) && typeof hints === 'boolean'
+    && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode), 'Invalid room settings.');
+  return { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode };
 }
 
 export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {

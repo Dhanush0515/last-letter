@@ -1,3 +1,4 @@
+import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
 import { readStored, writeStored, SESSION_KEY } from './browser-storage.js';
 import { preferences, updatePreferences } from './preferences.js';
 import { record } from './player-records.js';
@@ -36,7 +37,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function clock() {
     for (const node of root.querySelectorAll('[data-deadline]')) {
-      const seconds = Math.max(0, Math.ceil((Number(node.dataset.deadline) - performance.now() - offset) / 1000));
+      const remaining = Number(node.dataset.deadline) - performance.now() - offset;
+      if (node.hasAttribute('data-reading-clock')) {
+        updateReadingClock(node, remaining);
+        continue;
+      }
+      const seconds = Math.max(0, Math.ceil(remaining / 1000));
       node.classList.toggle('danger', seconds <= 10);
       if (node.hasAttribute('data-round-clock') && seconds > 0 && seconds <= 10 && warnedDeadline !== node.dataset.deadline) {
         warnedDeadline = node.dataset.deadline;
@@ -165,6 +171,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
           <label>Wrong-guess limit<select name="lives">${options(LIFE_OPTIONS, settings.lives)}</select></label>
           <label>Round timer<select name="seconds">${options(TIMER_OPTIONS, settings.seconds, (s) => s ? `${s}s` : 'Off')}</select></label>
+          ${clueSettings(settings)}
           <label>Rounds<select name="rounds">${options(ROUND_COUNTS, settings.rounds)}</select></label>
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
@@ -193,6 +200,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <label>Secret word<input name="value" type="password" data-preserve required maxlength="90" autocomplete="off"></label>
         <button class="online-button">Lock in word</button>
       </form>` : `<p>${match.submitted.includes(state.self) ? 'Secret word locked in.' : 'Waiting for the word setter.'}</p>`}`;
+    if (match.phase === 'reading') return `${heading}${cards()}${readingDisplay(match.clue, match.deadline)}`;
     const board = match.tiles.map((tile) => tile === ' ' ? '|' :
       `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? 'punctuation'}">${escapeHtml(tile)}</span>`)
       .join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
@@ -205,6 +213,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       </div>
       ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
         !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
+      ${clueDisplay(match.clue)}
       <div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <div class="word" role="img" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
       <div class="keyboard" aria-label="Letter keyboard">${keys.map((row) => `<div class="key-row">${[...row].map((letter) =>
@@ -239,19 +248,23 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   function render() {
     const match = state?.match;
-    const phaseTitles = { words: 'Secret Word', play: 'Online Round', results: 'Round Results', final: 'Match Results' };
+    const phaseTitles = { words: 'Secret Word', reading: 'Get Ready', play: 'Online Round', results: 'Round Results', final: 'Match Results' };
     const title = match ? phaseTitles[match.phase] : state ? 'Online Lobby' : 'Online Arcade';
     document.title = `${title} — Last Letter`;
     const screen = match ? `${match.matchId}:${match.number}:${match.phase}` : state?.code ?? 'entry';
     const same = screen === lastScreen;
+    const previousRiddle = same ? root.querySelector('.riddle-reveal') : null;
     const oldActive = document.activeElement;
     const active = root.contains(oldActive) ? oldActive : null;
     const focusKey = active?.id || active?.name || active?.dataset.online;
     const formValues = same ? new Map([...root.querySelectorAll('[data-preserve], #online-settings select')].map((field) => [field.name, field.value])) : new Map();
     const host = state?.host === state?.self;
     root.innerHTML = `<button class="text-button" data-online="leave">← ${state ? 'Leave room' : 'Main menu'}</button>
-      ${!state ? entry() : !match ? lobby(host) : ['play', 'words'].includes(match.phase) ? gameplay(match) : results(match, host)}
+      ${!state ? entry() : !match ? lobby(host) : ['play', 'reading', 'words'].includes(match.phase) ? gameplay(match) : results(match, host)}
       <p class="feedback" id="online-feedback" role="status"></p>`;
+    const riddle = root.querySelector('.riddle-reveal');
+    if (previousRiddle && riddle) riddle.replaceWith(previousRiddle);
+    else bindRiddle(riddle?.querySelector('button'));
     for (const field of root.querySelectorAll('[data-preserve], #online-settings select')) {
       if (formValues.has(field.name)) field.value = formValues.get(field.name);
     }
@@ -329,7 +342,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         mode: mode === 'duel' ? 'duel' : 'independent' });
     } else if (form.id === 'online-settings') {
       const settings = Object.fromEntries(data);
-      for (const key of ['lives', 'seconds', 'rounds']) settings[key] = Number(settings[key]);
+      for (const key of ['lives', 'seconds', 'rounds', 'readingSeconds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
       const { pack, mix } = settings;
       delete settings.pack;
@@ -364,7 +377,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   socket.on('connect_error', () => message('The arcade server is unavailable. Retrying…'));
   socket.on('room:state', (next) => {
     if (state && next.players.some(({ id }) => !state.players.some((player) => player.id === id))) playSound('join');
-    if (state && next.match && next.match.matchId !== state.match?.matchId) playSound('start');
+    if (next.match?.phase === 'play' && state?.match?.phase === 'reading') playSound('start');
     if (next.host !== state?.host || JSON.stringify([next.settings, next.customPack]) !== JSON.stringify([state?.settings, state?.customPack])) lastScreen = null;
     if (!justResumed && (next.match?.phase !== state?.match?.phase || next.match?.roundId !== state?.match?.roundId)) feedback = '';
     justResumed = false;

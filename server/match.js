@@ -1,3 +1,4 @@
+import { clueFor } from '../src/clues.js';
 import { randomInt } from 'node:crypto';
 import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
@@ -38,6 +39,7 @@ export class Match {
     this.pool = customPack?.mix
       ? [...new Map([...builtIn, ...customPack.words].map((word) => [answerKey(word), word])).values()]
       : customPack?.words ?? builtIn;
+    this.clueCategory = customPack && !customPack.mix ? customPack.name : settings.category;
     this.players = players;
     this.now = now;
     this.previous = previous;
@@ -57,7 +59,7 @@ export class Match {
     this.setter = this.settings.mode === 'duel' ? null : this.players[(this.number - 1) % this.players.length].id;
     this.phase = 'words';
     this.wordDeadline = this.now() + WORD_TIME;
-    if (this.settings.source === 'computer') this.begin();
+    if (this.settings.source === 'computer') this.prepareReading(this.now());
     else this.finishWordSelection(this.now());
   }
 
@@ -79,32 +81,47 @@ export class Match {
     const availableSetters = this.players.filter((player) => this.canSet(player.id) &&
       (player.connected || player.disconnectedAt + GRACE > time));
     if (time >= this.wordDeadline || availableSetters.every(({ id }) => this.words.has(id))) {
-      this.begin(time);
+      this.prepareReading(time);
     }
   }
 
-  begin(time = this.now()) {
-    const { source, lives, seconds } = this.settings;
+  prepareReading(time) {
+    const { source, lives, clueMode, readingSeconds, mode } = this.settings;
     const fallback = pickFrom(this.pool, this.previous, secureRandom);
     this.previous = fallback;
     const sharedAnswer = this.words.get(this.setter) ?? fallback;
     this.spectator = source === 'players' && this.setter !== null && this.words.has(this.setter) ? this.setter : null;
-    this.startedAt = time;
-    this.deadline = time + (seconds || UNTIMED_ROUND_LIMIT) * 1000;
     this.entries = this.players.filter(({ id }) => id !== this.spectator).map((player) => {
       const other = this.players.find(({ id }) => player.id !== id)?.id;
-      const answer = this.settings.mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
+      const answer = mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
+      const playerWord = mode === 'duel' ? this.words.has(other) : this.words.has(this.setter);
+      const clue = clueFor(answer, playerWord ? this.settings.category : this.clueCategory, clueMode);
       return {
-        player, answer, engine: this.shared ? null : createRound({ answer, lives, seconds: seconds || UNTIMED_ROUND_LIMIT }, { now: this.now, startedAt: time, random: secureRandom }),
+        player, answer, clue,
         lives, points: 0, correct: 0, attempts: 0, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.words.clear();
     this.answer = this.shared ? sharedAnswer : null;
     this.revealed = new Map();
-    this.phase = 'play';
+    this.phase = 'reading';
+    this.readingDeadline = time + readingSeconds * 1000;
     this.turn = null;
+    this.turnDeadline = null;
     this.turnVersion = 0;
+  }
+
+  begin(time) {
+    const seconds = this.settings.seconds || UNTIMED_ROUND_LIMIT;
+    this.startedAt = time;
+    this.deadline = time + seconds * 1000;
+    if (!this.shared) {
+      for (const entry of this.entries) {
+        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds },
+          { now: this.now, startedAt: time, random: secureRandom });
+      }
+    }
+    this.phase = 'play';
     this.advanceTurn(time);
   }
 
@@ -121,7 +138,9 @@ export class Match {
 
   guess(id, { kind, value, roundId, turnVersion }, time = this.now()) {
     this.tick(time);
-    requireAction(this.phase === 'play' && roundId === this.roundId, 'That round is closed.');
+    requireAction(roundId === this.roundId, 'That round is closed.');
+    requireAction(this.phase !== 'reading', 'Wait for the reading countdown to finish.');
+    requireAction(this.phase === 'play', 'That round is closed.');
     const entry = this.entries.find(({ player }) => player.id === id);
     requireAction(entry && !entry.forfeited, 'You are spectating this round.');
     requireAction(['letter', 'word', 'hint'].includes(kind), 'Invalid guess.');
@@ -174,8 +193,12 @@ export class Match {
       this.finishWordSelection(time);
       return this.phase !== 'words';
     }
-    if (this.phase !== 'play') return false;
     let changed = false;
+    if (this.phase === 'reading' && time >= this.readingDeadline) {
+      this.begin(this.readingDeadline);
+      changed = true;
+    }
+    if (this.phase !== 'play') return false;
     for (const entry of this.entries) {
       const forfeitsAt = entry.player.disconnectedAt + GRACE;
       if (!entry.forfeited && !entry.player.connected && time >= forfeitsAt && forfeitsAt < this.deadline &&
@@ -252,6 +275,10 @@ export class Match {
     if (this.report) return { ...base, report: this.report,
       performance: this.phase === 'final' ? this.performance.get(id) : undefined,
       totals: rank([...this.total].map(([playerId, points]) => ({ id: playerId, points })), true) };
+    const clue = entry?.clue ?? this.entries[0]?.clue;
+    if (this.phase === 'reading') {
+      return { ...base, deadline: this.readingDeadline, clue, canGuess: false, hint: false };
+    }
     const state = entry?.engine?.snapshot();
     const spectator = !entry || entry.forfeited || (this.shared && entry.lives === 0);
     const letters = state?.letters ?? Object.fromEntries(this.revealed);
@@ -259,7 +286,7 @@ export class Match {
       for (const miss of entry.misses) if (miss.startsWith('letter:')) letters[miss.slice(7)] = 'incorrect';
     }
     return {
-      ...base, deadline: this.settings.seconds ? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
+      ...base, clue, startedAt: this.startedAt, deadline: this.settings.seconds ? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
       turnVersion: this.turnVersion, tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
       letters, canGuess: !spectator && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
         : state.outcome === 'playing'), hint: this.settings.hints && !spectator &&

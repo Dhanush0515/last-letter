@@ -29,3 +29,8 @@
 - Verified that draft PR #4 pointed to RC commit `157a45d`. Reused its branch and review thread.
 - Added original pixel art and deployment-aware social metadata, set the version to 1.0.0, and finalized controls, privacy, Render and rollback documentation.
 - Local validation passed: 38 tests, 2,102 unchanged dictionary entries, production build, npm audit, asset delivery, health, configured WebSocket origins, and Chromium solo and multiplayer smoke checks at 320–1920 px. The Render staging, physical mobile, and screen-reader checks remain open.
+
+## v1.1.0 development — The Riddle Update
+
+- Existing branch `pre-round-riddle` includes the v1.0 merge `9de7674`. Preserved the existing reading phase, reconnect behavior, clue modes and free star reveal. Baseline: 45 tests passed.
+- Next: paid hint choice, rich packs, player submissions, and reviewed clue batches. Keep release status in development until all 2,102 entries have both clues.

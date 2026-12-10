@@ -81,6 +81,12 @@ Display, volume, optional music, guest profile, and Hangman character choices st
 
 Player Records tracks finished solo rounds and online matches, including wins, losses, weighted guess accuracy, best score, fastest solve, and current and best solo win streaks. An online match records its cumulative score and counts first-place ties as wins. Unfinished games are excluded. The latest 20 games and 15 local achievements cover solo streaks, difficulty, speed, word packs, multiplayer wins, Party modes, and six-player rooms.
 
+## Reading phase and clues
+
+Every solo and online round begins with a reading phase. Set it to 5–10 seconds in solo setup or host match settings. The default is 8 seconds. Choose **Category + Riddle**, **Category Only**, or **Riddle Only**. The category and riddle follow that choice, and a custom-pack-only round uses the pack name as the category. Entries without a written riddle use a clue based on letter counts, vowels, and repeated letters in the assigned answer.
+
+Guessing and hints become available when the countdown ends. Online players share a start time, including after reconnecting. During play, hover over the stars with a mouse, tap the control on a touch screen, or focus it and press Enter or Space to revisit the same riddle. Moving the mouse away or pressing Escape conceals it. Revisits are unlimited and cost no lives, points, or hints. The gameplay timer continues to run.
+
 ## Privacy and data retention
 
 | Data | Where it stays |
