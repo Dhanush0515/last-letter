@@ -9,7 +9,7 @@ export const topics = {
     'Among Us|Fall Guys|Splatoon|Wii Sports|Candy Crush Saga|Geometry Dash|Angry Birds|Plants vs. Zombies|Jetpack Joyride|Crossy Road',
     'Resident Evil|Dragon Quest|Fire Emblem|Luigi’s Mansion|Fable|Forza Horizon|Persona 5|Destiny|Rayman Legends|Gears of War',
     'The Stanley Parable|What Remains of Edith Finch|Axiom Verge|Transistor|Hyper Light Drifter|Subnautica|The Case of the Golden Idol|Shovel Knight|Signalis|Cocoon',
-    'El Shaddai|Folklore|Otogi|Maken X|Opoona|Ribbit King|Chulip|Moon Remix RPG Adventure|Lunacid|Void Stranger',
+    'El Shaddai: Ascension of the Metatron|Folklore|Otogi|Maken X|Opoona|Ribbit King|Chulip|Moon: Remix RPG Adventure|Lunacid|Void Stranger',
   ],
   'Anime and Manga': [
     'Fullmetal Alchemist|Crayon Shin-chan|Astro Boy|Doraemon|Dragon Ball Z|Tokyo Ghoul|Ponyo|Kiki’s Delivery Service|Princess Mononoke|Black Butler',
@@ -33,7 +33,7 @@ export const topics = {
     'Friends|The Simpsons|Lost|Frasier|Seinfeld|Scrubs|Glee|Cheers|The Office|Sesame Street|Futurama|Bluey|Doctor Who|The Crown|Ted Lasso|The Boys|Suits|Happy Days|Full House|Family Guy',
     'Breaking Bad|Better Call Saul|Stranger Things|Parks and Recreation|The Good Place|Brooklyn Nine-Nine|Gilmore Girls|Modern Family|Black Mirror|Schitt’s Creek|The Mandalorian|The Walking Dead|House of Cards|The West Wing|Buffy the Vampire Slayer|Arrested Development|Adventure Time|Gravity Falls|New Girl|ER',
     'Halt and Catch Fire|Reservation Dogs|Pushing Daisies|Northern Exposure|Orphan Black|Dead Like Me|What We Do in the Shadows|Detectorists|Freaks and Geeks|The Americans|Person of Interest|The Leftovers|Friday Night Lights|Only Murders in the Building|Treme|Childrens Hospital|Spaced|Derry Girls|Six Feet Under|Veronica Mars',
-    'I May Destroy You|The Increasingly Poor Decisions of Todd Margaret|Foyle’s War|Tales of the Unexpected|Blackadder Goes Forth|The Life and Times of Grizzly Adams|The Strange World of Gurney Slade|Garth Marenghi’s Darkplace|The Adventures of Pete and Pete|The Singing Detective|The Prisoner|State of Play|Dekalog|Heimat|Berlin Alexanderplatz|Utopia|Engrenages|Les Revenants|A Very Peculiar Practice|Kröd Mändoon and the Flaming Sword of Fire',
+    'I May Destroy You|The Increasingly Poor Decisions of Todd Margaret|Foyle’s War|Tales of the Unexpected|Blackadder Goes Forth|The Life and Times of Grizzly Adams|The Strange World of Gurney Slade|Garth Marenghi’s Darkplace|The Adventures of Pete & Pete|The Singing Detective|The Prisoner|State of Play|Dekalog|Heimat|Berlin Alexanderplatz|Utopia|Engrenages|Les Revenants|A Very Peculiar Practice|Kröd Mändoon and the Flaming Sword of Fire',
   ],
   Animals: [
     'Dog|Cat|Horse|Owl|Duck|Bear|Tiger|Lion|Mouse|Whale|Shark|Fox|Wolf|Goat|Sheep|Frog|Crab|Ant|Bee|Deer',
@@ -57,7 +57,7 @@ export const topics = {
     'Soccer|Tennis|Golf|Rugby|Cricket|Boxing|Baseball|Hockey|Swimming|Skiing|Skating|Sailing|Runner|Goal|Court|Net|Serve|Coach|Penalty|Jersey',
     'Archery|Fencing|Rowing|Bouldering|Volleyball|Badminton|Handball|Decathlon|Marathon|Hurdles|Slalom|Relay Race|Slam Dunk Contest|Fastball|Touchdown|Hat Trick|Free Throw|Offside|Backhand|Wicket',
     'Velodrome|Steeplechase|Dressage|Skeleton Racing|Short Track|Biathlon|Nordic Combined|Skijoring|Windsurfing|Wakesurfing|Overhead Kick|Catenaccio|Nutmeg|Yorker|Googly|Alley-Oop|Sacrifice Fly|Pentathlon|Greco-Roman Wrestling|Sculling',
-    'Sepak Takraw|Kabaddi|Pencak Silat|Korfball|Bandy|Bossaball|Buzkashi|Pato|Shinty|Cammag|Eton Wall Game|Teqball|Hornussen|Pesapallo|Unicycle Hockey|Cheese Rolling|Boccia|Gateball|Fin Swimming|Underwater Rugby',
+    'Sepak Takraw|Kabaddi|Pencak Silat|Korfball|Bandy|Bossaball|Buzkashi|Pato|Shinty|Cammag|Eton Wall Game|Teqball|Hornussen|Pesapallo|Unicycle Hockey|Cheese Rolling|Boccia|Gateball|Finswimming|Underwater Rugby',
   ],
   Mythology: [
     'Zeus|Hera|Athena|Ares|Apollo|Thor|Loki|Odin|Freya|Anubis|Horus|Isis|Ra|Osiris|Medusa|Pegasus|Minotaur|Cyclops|Sphinx|Phoenix',
@@ -69,7 +69,7 @@ export const topics = {
     'Stone Age|Bronze Age|Iron Age|Silk Road|Pyramids of Giza|Great Wall of China|Roman Empire|Ancient Egypt|Middle Ages|Viking Age|Renaissance|Joan of Arc|Julius Caesar|Cleopatra|Napoleon Bonaparte|George Washington|Abraham Lincoln|Nelson Mandela|Mahatma Gandhi|Amelia Earhart',
     'Magna Carta|Black Death|Boston Tea Party|French Revolution|Industrial Revolution|Berlin Wall|Cold War|Ottoman Empire|Byzantine Empire|Mughal Empire|Gupta Empire|Song Dynasty|Maurya Empire|Han Dynasty|Hundred Years’ War|The Great Fire of London|Moon Landing|Battle of Waterloo|Cuban Missile Crisis|Boxer Rebellion',
     'Siege of Carthage|Treaty of Westphalia|Battle of Lepanto|Council of Trent|Taiping Rebellion|Congress of Vienna|Ashanti Empire|Kingdom of Aksum|Mali Empire|Songhai Empire|Bactria|Seleucid Empire|Ptolemaic Kingdom|Pax Romana|Hanseatic League|War of the Roses|Dreyfus Affair|Meiji Restoration|Bayeux Tapestry|Tulip Mania',
-    'Sassanian Empire|Chavín Culture|Nok Culture|Kingdom of Kongo|Kanem-Bornu Empire|Sokoto Caliphate|Vijayanagara Empire|Achaemenid Empire|Ugarit|Hattusa|Uruk|Neolithic Revolution|Younger Dryas|Amarna Period|Treaty of Tordesillas|Battle of Manzikert|Aro Confederacy|Haitian Revolution|Satsuma Rebellion|Zanj Rebellion',
+    'Sasanian Empire|Chavín Culture|Nok Culture|Kingdom of Kongo|Kanem-Bornu Empire|Sokoto Caliphate|Vijayanagara Empire|Achaemenid Empire|Ugarit|Hattusa|Uruk|Neolithic Revolution|Younger Dryas|Amarna Period|Treaty of Tordesillas|Battle of Manzikert|Aro Confederacy|Haitian Revolution|Satsuma Rebellion|Zanj Rebellion',
   ],
   'Famous Characters': [
     'Peter Pan|Captain Hook|Cinderella|Snow White|Pinocchio|Winnie the Pooh|Harry Potter|Darth Vader|Sherlock Holmes|Snoopy|Mr. Bean|Charlie Brown|Mickey Mouse|Donald Duck|Bugs Bunny|Popeye|Homer Simpson|Optimus Prime|SpongeBob SquarePants|Elsa',

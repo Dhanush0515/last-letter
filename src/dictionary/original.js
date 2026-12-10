@@ -9,12 +9,12 @@ export const original = {
     'Mario|Sonic|Zelda|Kirby|Tetris|Minecraft|Fortnite|Roblox|Pac-Man|Doom|Halo|Portal|Skyrim|Pokemon|Frogger|Pong|Valorant|Celeste|Terraria|Overwatch',
     'Stardew Valley|Animal Crossing|Street Fighter|Super Smash Bros.|Metroid Prime|Donkey Kong|Crash Bandicoot|Spyro|Undertale|Hollow Knight|Cuphead|Dead Cells|Bloodborne|Final Fantasy|Mass Effect|Uncharted|Rocket League|Slay the Spire|Kingdom Hearts|It Takes Two',
     'Return of the Obra Dinn|Outer Wilds|Disco Elysium|Katamari Damacy|Shadow of the Colossus|Crypt of the NecroDancer|The Witness|Sayonara Wild Hearts|Chicory: A Colorful Tale|A Short Hike|Grim Fandango|Papers, Please|Asura’s Wrath|Tunic|Ace Attorney|Dredge|Spelunky|Baba Is You|Paradise Killer|The Talos Principle',
-    'Xenogears|Vagrant Story|Einhander|Koudelka|Radiant Silvergun|Ikaruga|Panzer Dragoon Saga|Baten Kaitos|Etrian Odyssey|King’s Field|Tactics Ogre|Eternal Darkness|Mushihimesama|Umihara Kawase|Sin and Punishment|Terranigma|The Neverhood|Killer7|Gitaroo Man|Dragon Quarter',
+    'Xenogears|Vagrant Story|Einhander|Koudelka|Radiant Silvergun|Ikaruga|Panzer Dragoon Saga|Baten Kaitos|Etrian Odyssey|King’s Field|Tactics Ogre|Eternal Darkness|Mushihimesama|Umihara Kawase|Sin and Punishment|Terranigma|The Neverhood|Killer7|Gitaroo Man|Breath of Fire: Dragon Quarter',
   ],
   'Anime and Manga': [
-    'Naruto|Bleach|One Piece|Dragon Ball|Cardcaptor Sakura|Sailor Moon|Death Note|Demon Slayer|Spirited Away|Totoro|Digimon|Yu-Gi-Oh!|Inuyasha|Haikyu!!|Boruto|Beyblade|Fairy Tail|Akira|Spy x Family|Chainsaw Man',
+    'Naruto|Bleach|One Piece|Dragon Ball|Cardcaptor Sakura|Sailor Moon|Death Note|Demon Slayer|Spirited Away|My Neighbor Totoro|Digimon|Yu-Gi-Oh!|Inuyasha|Haikyu!!|Boruto|Beyblade|Fairy Tail|Akira|Spy x Family|Chainsaw Man',
     'Cowboy Bebop|Samurai Champloo|Mob Psycho 100|Attack on Titan|My Hero Academia|Jujutsu Kaisen|Vinland Saga|Made in Abyss|Your Name|Black Clover|Blue Lock|Fruits Basket|Trigun|Gintama|Noragami|Fire Force|Steins;Gate|One Punch Man|Erased|Hunter x Hunter',
-    'March Comes in Like a Lion|Violet Evergarden|Odd Taxi|The Tatami Galaxy|Mushishi|Shirobako|Ping Pong the Animation|Keep Your Hands Off Eizouken!|Baccano!|Durarara!!|Mononoke|Barakamon|Kino’s Journey|Texhnolyze|Land of the Lustrous|A Place Further than the Universe|Natsume’s Book of Friends|Kaiji|Redline|Bakuman',
+    'March Comes in Like a Lion|Violet Evergarden|Odd Taxi|The Tatami Galaxy|Mushishi|Shirobako|Ping Pong the Animation|Keep Your Hands Off Eizouken!|Baccano!|Durarara!!|Mononoke|Barakamon|Kino’s Journey|Texhnolyze|Land of the Lustrous|A Place Further Than the Universe|Natsume’s Book of Friends|Kaiji|Redline|Bakuman',
     'Revolutionary Girl Utena|Legend of the Galactic Heroes|Space Runaway Ideon|Armored Trooper Votoms|Le Chevalier D’Eon|Gankutsuou|Kaiba|Dennou Coil|Haibane Renmei|Now and Then, Here and There|Kuuchuu Buranko|Kemonozume|Kyousougiga|Shouwa Genroku Rakugo Shinjuu|Boogiepop Phantom|Casshern Sins|Zegapain|Toward the Terra|Angel’s Egg|Gosenzo-sama Banbanzai!',
   ],
   Movies: [
