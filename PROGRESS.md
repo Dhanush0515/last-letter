@@ -48,3 +48,4 @@
 
 - Baseline: PR #5 merged at `1ec93d2` on `main`. The audit confirmed 2,102 entries, 299 complete clue pairs, and 1,803 missing pairs. Continued from that merge on `last-letter-v1.1`.
 - Precision Guessing completed for all five modes and independently committed. Classic remains default. Server-validated position reveals are separate from letters and hints, appear on the shared boards where appropriate, and survive reconnect. Focused regression suite passed (66 total tests).
+- Batch 4: authored and reviewed 98 existing entries, with emphasis on General English Medium and a selection across other categories and all four difficulties. Running total: 397/2,102 complete, 1,705 still missing both clues. The normalized answer list is unchanged, and no spelling fallbacks were added.
