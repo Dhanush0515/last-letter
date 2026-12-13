@@ -1,9 +1,10 @@
+import { GUESS_RULES } from './precision.js';
 import { readJSON, writeStored } from './browser-storage.js';
 import { AVATARS } from './online-options.js';
 
 const KEY = 'last-letter-preferences';
 const defaults = { crt: true, reducedMotion: false, effects: true, master: 65, music: false, musicVolume: 35,
-  nickname: '', avatar: 'ghost' };
+  nickname: '', avatar: 'ghost', guessRule: 'classic' };
 
 function validated(input) {
   const next = { ...defaults };
@@ -14,6 +15,7 @@ function validated(input) {
     if (Number.isFinite(input?.[key])) next[key] = Math.min(100, Math.max(0, Math.round(input[key])));
   }
   if (typeof input?.nickname === 'string') next.nickname = input.nickname.replace(/[\p{C}<>]/gu, '').slice(0, 20);
+  if (typeof input?.guessRule === 'string' && Object.hasOwn(GUESS_RULES, input.guessRule)) next.guessRule = input.guessRule;
   if (AVATARS.includes(input?.avatar)) next.avatar = input.avatar;
   return next;
 }

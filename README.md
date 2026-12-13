@@ -24,6 +24,12 @@ Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z 
 
 You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
 
+## Full-word guessing
+
+**Classic** is the default. A wrong full-word guess costs one life and leaves the board unchanged. In **Precision**, a wrong guess of the same normalized length also reveals letters in the exact matching positions. Punctuation, case, spaces, and diacritics are normalized the same way as for solving the answer. A wrong guess of a different length still costs one life.
+
+Precision reveals are highlighted and leave the letter keys available. Guessing a letter normally, or revealing it with the paid hint, still reveals every occurrence. A repeated normalized guess is free. Position reveals earn no points, and the full-word guess counts as incorrect for accuracy. Shared-board and turn-based games make the positions visible to everyone. Solo saves this setting locally, and the online host can change it in the lobby before a match.
+
 ## Online rooms
 
 Choose a guest name and pixel avatar. Create a room or join using an invitation link or six-letter code. Rooms are unlisted; anyone with the code can join the lobby until it fills or the match starts. The host configures the mode, word pack, difficulty, lives, timer, 1/3/5/10 rounds, word source, and hints. Saving changed settings resets readiness. All players must be connected and ready to start. The host can remove players in the lobby and advance or replay a completed round or match. Players who disconnect can resume in the same browser tab for 90 seconds. Refresh or a browser-created duplicate tab uses the current tab session when available. A successful connection transfer revokes the prior credential. When the host disconnects, the first connected player takes over.

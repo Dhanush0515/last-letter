@@ -1,3 +1,4 @@
+import { GUESS_RULES } from '../src/precision.js';
 import { CLUE_MODES, DEFAULT_CLUE_SETTINGS, READING_SECONDS } from '../src/clue-options.js';
 import { addressBudgets, clientAddress, windowBudget } from './limits.js';
 import { validCharacter } from '../src/characters.js';
@@ -14,19 +15,20 @@ const UNJOINED_IDLE = 120_000;
 const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
-const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule']);
 const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
-  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS };
+  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic' };
 
 function settingsFrom(current, input) {
-  const { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode } = { ...current, ...input };
+  const { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule } = { ...current, ...input };
   requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && CATEGORIES.includes(category) && DIFFICULTIES.includes(difficulty)
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
     && ['computer', 'players'].includes(source) && typeof hints === 'boolean'
-    && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode), 'Invalid room settings.');
-  return { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode };
+    && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode)
+    && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule), 'Invalid room settings.');
+  return { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule };
 }
 
 export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
@@ -206,6 +208,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
           const match = room.match;
           const current = match && input.matchId === room.matchId && input.roundId === match.roundId;
           let feedback;
+          let precisionCount;
           switch (action) {
             case 'leave':
               if (!match) remove(room, player);
@@ -269,7 +272,11 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               break;
             case 'guess':
               requireAction(current, 'That round is closed.');
-              feedback = match.guess(player.id, input, time);
+              {
+                const result = match.guess(player.id, input, time);
+                if (typeof result === 'string') feedback = result;
+                else ({ feedback, precisionCount } = result);
+              }
               break;
             case 'next':
               requireAction(host && current && match.phase === 'results', 'Only the host can advance.');
@@ -287,7 +294,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               throw new ActionError('Unknown action.');
           }
           if (!['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
-          ack({ ok: true, feedback });
+          ack({ ok: true, feedback, precisionCount });
         }
         room.touched = time;
         maintain(room);

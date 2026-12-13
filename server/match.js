@@ -1,3 +1,4 @@
+import { revealPositionMatches } from '../src/precision.js';
 import { packEntries } from '../src/packs.js';
 import { validateEntry } from '../src/word-entries.js';
 import { clueFor, secondaryClue } from '../src/clues.js';
@@ -107,6 +108,7 @@ export class Match {
     this.words.clear();
     this.answer = this.shared ? wordAnswer(sharedAnswer) : null;
     this.revealed = new Map();
+    this.precisionPositions = new Set();
     this.phase = 'reading';
     this.readingDeadline = time + readingSeconds * 1000;
     this.turn = null;
@@ -120,7 +122,7 @@ export class Match {
     this.deadline = time + seconds * 1000;
     if (!this.shared) {
       for (const entry of this.entries) {
-        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary },
+        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary, guessRule: this.settings.guessRule },
           { now: this.now, startedAt: time, random: secureRandom });
       }
     }
@@ -165,7 +167,9 @@ export class Match {
     if (this.settings.mode === 'turn') {
       requireAction(id === this.turn && this.turnVersion === turnVersion, 'Wait for your turn.');
     }
-    const hidden = [...new Set([...this.answer.toUpperCase()].filter((letter) => alphabet.test(letter) && !this.revealed.has(letter)))];
+    const answer = this.answer.toUpperCase();
+    const hidden = [...new Set([...answer].filter((letter, index) =>
+      alphabet.test(letter) && !this.revealed.has(letter) && !this.precisionPositions.has(index)))];
     let feedback;
     if (kind === 'hint') {
       if (entry.hintUsed || entry.lives <= 1 || (value === 'clue' && !entry.secondary)) return 'unavailable';
@@ -175,21 +179,26 @@ export class Match {
       else this.revealed.set(hidden[randomInt(hidden.length)], 'hint');
       feedback = value === 'clue' ? 'extra-clue' : 'hint';
     } else {
-      const key = `${kind}:${answerKey(value)}`;
+      const guess = answerKey(value);
+      const key = `${kind}:${guess}`;
       if (entry.misses.has(key) || (kind === 'letter' && this.revealed.has(value))) return 'repeat';
       entry.attempts++;
-      const correct = kind === 'word' ? answerKey(value) === answerKey(this.answer) : hidden.includes(value);
+      const correct = kind === 'word' ? guess === answerKey(answer) : answer.includes(value);
       if (correct) {
         const letters = kind === 'word' ? hidden : [value];
         for (const letter of letters) this.revealed.set(letter, 'correct');
         entry.correct++;
         if (this.revealed.size && !this.sharedTiles().includes(null)) entry.solvedAt = (time - this.startedAt) / 1000;
-        entry.points += letters.length * 100 + (kind === 'word' ? 300 : 0);
+        entry.points += (kind === 'word' ? letters.length * 100 + 300 : hidden.includes(value) ? 100 : 0);
+        feedback = 'correct';
       } else {
         entry.misses.add(key);
         entry.lives--;
+        const precisionCount = kind === 'word' && this.settings.guessRule === 'precision'
+          ? revealPositionMatches(answer, guess, this.revealed, this.precisionPositions)
+          : 0;
+        feedback = precisionCount ? { feedback: 'incorrect', precisionCount } : 'incorrect';
       }
-      feedback = correct ? 'correct' : 'incorrect';
     }
     this.checkEnd(time);
     if (this.phase === 'play') this.advanceTurn(time);
@@ -236,7 +245,8 @@ export class Match {
   }
 
   sharedTiles() {
-    return [...this.answer.toUpperCase()].map((letter) => !alphabet.test(letter) || this.revealed.has(letter) ? letter : null);
+    return [...this.answer.toUpperCase()].map((letter, index) =>
+      !alphabet.test(letter) || this.revealed.has(letter) || this.precisionPositions.has(index) ? letter : null);
   }
 
   checkEnd(time) {
@@ -296,6 +306,9 @@ export class Match {
     return {
       ...base, clue, startedAt: this.startedAt, deadline: this.settings.seconds ? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
       turnVersion: this.turnVersion, tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
+      precisionPositions: this.shared
+        ? [...this.precisionPositions].filter((index) => !this.revealed.has(this.answer.toUpperCase()[index]))
+        : state?.precisionPositions ?? [],
       letters, canGuess: !spectator && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
         : state.outcome === 'playing'), hint: this.settings.hints && !spectator &&
           (this.shared ? !entry.hintUsed && entry.lives > 1 : state.hintAvailable),

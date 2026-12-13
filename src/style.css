@@ -404,3 +404,5 @@ body {
   @keyframes reading-pulse { 35% { transform: scale(1.16); } }
 }
 .reduce-motion .reading-count { animation: none; }
+
+.tile.precision { color: var(--yellow); border-color: var(--yellow); }

@@ -125,3 +125,55 @@ test('an unavailable clue preserves the letter hint, and neither hint can cost t
   assert.equal(round.apply('hint', 'clue'), 'unavailable');
   assert.equal(round.snapshot().remainingLives, 1);
 });
+
+test('precision marks exact positions while classic misses leave the board hidden', () => {
+  for (const guessRule of ['classic', 'precision']) {
+    const round = createRound({ answer: 'PHONE', lives: 4, seconds: 0, guessRule });
+    const precision = guessRule === 'precision';
+    assert.deepEqual(round.apply('word', 'PHOTO'), precision ? { feedback: 'incorrect', precisionCount: 3 } : 'incorrect');
+    assert.deepEqual(round.snapshot().tiles, precision ? ['P', 'H', 'O', null, null] : Array(5).fill(null));
+    assert.equal(round.snapshot().remainingLives, 3);
+    assert.equal(round.snapshot().accuracy, 0);
+    assert.equal(round.snapshot().outcome, 'playing');
+  }
+});
+
+test('precision ignores unequal lengths and normalized repeats, and keeps letter and hint reveals available', () => {
+  const round = createRound({ answer: 'Banana', lives: 6, seconds: 0, guessRule: 'precision' }, { random: () => 0 });
+  assert.equal(round.apply('word', 'BANAN'), 'incorrect');
+  assert.deepEqual(round.snapshot().tiles, Array(6).fill(null));
+  assert.deepEqual(round.apply('word', 'BANNER'), { feedback: 'incorrect', precisionCount: 3 });
+  assert.deepEqual(round.snapshot().tiles, ['B', 'A', 'N', null, null, null]);
+  assert.deepEqual(round.snapshot().letters, {});
+  assert.equal(round.apply('word', 'BÁN-NER!'), 'repeat');
+  assert.equal(round.snapshot().remainingLives, 4);
+  assert.equal(round.snapshot().hintAvailable, true);
+  assert.equal(round.apply('letter', 'N'), 'correct');
+  assert.deepEqual(round.snapshot().tiles, ['B', 'A', 'N', null, 'N', null]);
+  assert.equal(round.apply('hint', 'letter'), 'hint');
+  assert.deepEqual(round.snapshot().tiles, ['B', 'A', 'N', 'A', 'N', 'A']);
+  assert.equal(round.snapshot().remainingLives, 3);
+  assert.equal(round.snapshot().accuracy, 33);
+  assert.equal(round.snapshot().outcome, 'won');
+});
+
+test('precision maps normalized guesses onto multi-word punctuation and accented answers', () => {
+  const round = createRound({ answer: 'Café-au lait', lives: 4, seconds: 0, guessRule: 'precision' });
+  assert.deepEqual(round.apply('word', 'CAFE AU LAIX'), { feedback: 'incorrect', precisionCount: 9 });
+  assert.equal(round.snapshot().tiles.map((tile) => tile ?? '_').join(''), 'CAFE-AU LAI_');
+  assert.deepEqual(round.snapshot().precisionPositions, [0, 1, 2, 3, 5, 6, 8, 9, 10]);
+  assert.equal(round.apply('letter', 'T'), 'correct');
+  assert.equal(round.snapshot().outcome, 'won');
+});
+
+test('precision checks completion after misses and an incorrect guess still loses on the last life', () => {
+  const round = createRound({ answer: 'Portal 2', lives: 3, seconds: 0, guessRule: 'precision' });
+  assert.deepEqual(round.apply('word', 'Portal 3'), { feedback: 'incorrect', precisionCount: 6 });
+  assert.equal(round.snapshot().outcome, 'won');
+  assert.equal(round.snapshot().accuracy, 0);
+  const last = createRound({ answer: 'Portal 2', lives: 1, seconds: 0, guessRule: 'precision' });
+  last.apply('word', 'Portal 3');
+  assert.equal(last.snapshot().outcome, 'lost');
+  assert.equal(last.snapshot().remainingLives, 0);
+  assert.equal(last.apply('letter', 'P'), 'ended');
+});
