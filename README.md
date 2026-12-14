@@ -2,7 +2,7 @@
 
 Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Riddle Update is in development (`1.1.0-dev.0`). It has 1,197 complete built-in clue pairs (56.95% coverage). The 905 entries still awaiting clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Riddle Update is in development (`1.1.0-dev.0`). It has 1,601 complete built-in clue pairs (76.17% coverage). The 501 entries still awaiting clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
