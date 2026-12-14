@@ -70,6 +70,8 @@
 
 - Batch 18: added 100 reviewed pairs, completing Movies, TV Series, Animals, Food and Drinks, and Science and Technology. Running total: 1,801/2,102 complete (85.68%), with 301 pairs missing.
 
+- Batch 19: wrote 99 pairs, completing Sports, Mythology, History, and Famous Characters. Running total: 1,900/2,102 complete (90.39%), with 202 pairs missing, all in General English.
+
 ### Current preview checkpoint
 
 - Content checkpoint `16dd294`. All 2,102 original answers remain, with 1,601 reviewed primary riddles and 1,601 secondary clues. Coverage is 76.17%. The 501 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
