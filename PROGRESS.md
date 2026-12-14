@@ -74,6 +74,8 @@
 
 - Batch 20: added 100 General English pairs, completing the remaining Medium and Hard entries. Running total: 2,000/2,102 complete (95.15%), with 102 Nightmare pairs missing.
 
+- Batch 21: completed the final 102 original pairs. The strict clue audit passed with 2,102 primary riddles and 2,102 secondary clues (100% of the original catalog).
+
 ### Current preview checkpoint
 
 - Content checkpoint `16dd294`. All 2,102 original answers remain, with 1,601 reviewed primary riddles and 1,601 secondary clues. Coverage is 76.17%. The 501 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
