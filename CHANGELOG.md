@@ -2,10 +2,12 @@
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)
 
+- Added optional Precision Guessing in Solo, 1v1, and all three Party modes. Incorrect equal-length guesses reveal exact positions without scoring or using the paid hint. Classic remains the default.
 - Added a synchronized, configurable reading phase, three clue display modes and a free riddle reveal with hover, touch and keyboard support.
 - Added a one-life choice between a private extra clue and a letter reveal, with one shared use per player per round.
 - Added rich TXT/JSON word packs and required categories and starting riddles for player-selected secret words.
-- Added 299 reviewed primary and secondary clue pairs. The remaining 1,803 built-in answers show their category while they await authored clues.
+- Completed primary and secondary clues for all 2,102 original answers.
+- Added Cricket and IPL, each with 48 fully clued answers across four difficulty levels. The dictionary now has 2,198 distinct answers.
 
 ## 1.0.0
 

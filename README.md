@@ -1,8 +1,8 @@
 # Last Letter
 
-Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 15 themed categories contain 2,198 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Riddle Update is in development (`1.1.0-dev.0`). It has 299 complete built-in clue pairs. The 1,803 entries still awaiting both clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Riddle Update is in development (`1.1.0-dev.0`). All 2,102 original answers and all 96 expansion answers have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -23,6 +23,16 @@ Stop the developer server before running `npm start` on the same port. Both comm
 Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
 You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
+
+## Categories
+
+Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, Famous Characters, Cricket, or IPL. Each category supports Easy, Medium, Hard, and Nightmare. Cricket and IPL each have 48 answers, with 12 per difficulty. Cricket covers the rules, grounds, players, and traditions of the wider sport. IPL focuses on franchises, players, awards, auction rules, and moments from Indian Premier League seasons. Mixed Categories uses the selected difficulty across the entire built-in dictionary and shows each answer’s actual category when the clue settings allow it.
+
+## Full-word guessing
+
+**Classic** is the default. A wrong full-word guess costs one life and leaves the board unchanged. In **Precision**, a wrong guess of the same normalized length also reveals letters in the exact matching positions. Punctuation, case, spaces, and diacritics are normalized the same way as for solving the answer. A wrong guess of a different length still costs one life.
+
+Precision reveals are highlighted and leave the letter keys available. Guessing a letter normally, or revealing it with the paid hint, still reveals every occurrence. A repeated normalized guess is free. Position reveals earn no points, and the full-word guess counts as incorrect for accuracy. Shared-board and turn-based games make the positions visible to everyone. Solo saves this setting locally, and the online host can change it in the lobby before a match.
 
 ## Online rooms
 

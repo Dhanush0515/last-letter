@@ -1,3 +1,4 @@
+import { GUESS_RULES, precisionFeedback } from './precision.js';
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
 import { readStored, writeStored, SESSION_KEY } from './browser-storage.js';
 import { preferences, updatePreferences } from './preferences.js';
@@ -91,7 +92,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       }
       else if (response.feedback) {
         if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
-        message(messages[response.feedback] ?? '');
+        message(response.precisionCount ? precisionFeedback(response.precisionCount) : messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
         if (status) status.dataset.feedback = response.feedback;
         const activeRound = state?.match?.roundId;
@@ -171,6 +172,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
           <label>Wrong-guess limit<select name="lives">${options(LIFE_OPTIONS, settings.lives)}</select></label>
           <label>Round timer<select name="seconds">${options(TIMER_OPTIONS, settings.seconds, (s) => s ? `${s}s` : 'Off')}</select></label>
+          <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
           ${clueSettings(settings)}
           <label>Rounds<select name="rounds">${options(ROUND_COUNTS, settings.rounds)}</select></label>
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
@@ -204,8 +206,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <button class="online-button">Lock in word</button>
       </form>` : `<p>${match.submitted.includes(state.self) ? 'Secret word locked in.' : 'Waiting for the word setter.'}</p>`}`;
     if (match.phase === 'reading') return `${heading}${cards()}${readingDisplay(match.clue, match.deadline)}`;
-    const board = match.tiles.map((tile) => tile === ' ' ? '|' :
-      `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? 'punctuation'}">${escapeHtml(tile)}</span>`)
+    const board = match.tiles.map((tile, index) => tile === ' ' ? '|' :
+      `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? (match.precisionPositions.includes(index) ? 'precision' : 'punctuation')}">${escapeHtml(tile)}</span>`)
       .join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
     const disabled = !match.canGuess;
     const turn = match.turn === state.self ? 'Your turn' : match.turn ? `${playerName(match.turn)}’s turn` : '';

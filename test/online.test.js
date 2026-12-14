@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { io as connect } from 'socket.io-client';
 import { createArcade } from '../server/index.js';
+import { dictionaryEntries } from '../src/clues.js';
 import { independentScore } from '../server/match.js';
 
 const submittedWords = {
@@ -630,3 +631,98 @@ test('legacy custom entries use category-only and keep the letter hint available
   assert.equal((await guest.ok('guess', { kind: 'hint', value: 'clue' })).feedback, 'unavailable');
   assert.equal((await guest.ok('guess', { kind: 'hint', value: 'letter' })).feedback, 'hint');
 });
+
+for (const mode of ['duel', 'independent', 'turn', 'shared']) {
+  test(`${mode} applies authoritative precision reveals with one life and preserves them on reconnect`, async (t) => {
+    const { room, client, setup, finishReading } = await arcade(t);
+    const [host, guest] = await room(mode);
+    assert.equal(host.state.settings.guessRule, 'classic');
+    await guest.reject('settings', { settings: { guessRule: 'precision' } }, /host/i);
+    await host.reject('settings', { settings: { guessRule: 'anything' } }, /invalid/i);
+    await setup([host, guest], { source: 'players', guessRule: 'precision', rounds: 1 });
+    await host.ok('word', playerWord('Banana'));
+    if (mode === 'duel') await guest.ok('word', playerWord('Apple'));
+    await finishReading([host, guest]);
+    await host.reject('settings', { settings: { guessRule: 'classic' } }, /lobby/i);
+    const shared = mode === 'turn' || mode === 'shared';
+    const guess = { kind: 'word', value: 'BANNER' };
+    assert.equal((await guest.ok('guess', guess)).precisionCount, 3);
+    const previous = await guest.until(({ match }) => match.precisionPositions.length === 3);
+    assert.deepEqual(previous.match.tiles, ['B', 'A', 'N', null, null, null]);
+    assert.equal(previous.match.hint, true);
+    assert.equal(previous.match.letters.A, undefined);
+    assert.equal(previous.match.progress.find(({ id }) => id === previous.self).lives, 5);
+    assert(previous.match.progress.every(({ points }) => points === 0));
+
+    if (shared) {
+      await host.until(({ match }) => match.precisionPositions.length === 3);
+      assert.deepEqual(host.state.match.tiles, previous.match.tiles);
+    } else {
+      assert.deepEqual(host.state.match.tiles, mode === 'duel' ? Array(5).fill(null) : []);
+      assert(!host.state.match.precisionPositions.length);
+    }
+    if (mode !== 'duel') assert(!JSON.stringify(previous.match).includes('Banana'));
+    const replacement = await client();
+    await replacement.ok('resume', { token: guest.token });
+    const restored = await replacement.until(({ match }) => match?.precisionPositions.length === 3);
+    assert.deepEqual(restored.match.tiles, previous.match.tiles);
+    assert.equal((await replacement.ok('guess', { kind: 'word', value: 'Bán-ner' })).feedback, 'repeat');
+    assert.equal(restored.match.progress.find(({ id }) => id === restored.self).lives, 5);
+    await replacement.ok('guess', { kind: 'letter', value: 'A' });
+    const withLetter = await replacement.until(({ match }) => match.letters.A === 'correct');
+    assert.deepEqual(withLetter.match.tiles, ['B', 'A', 'N', 'A', null, 'A']);
+    assert.deepEqual(withLetter.match.precisionPositions, [0, 2]);
+    assert.equal(withLetter.match.progress.find(({ id }) => id === restored.self).points, shared ? 100 : 0);
+  });
+}
+
+test('simultaneous shared precision guesses award only the first positional reveal and no score', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const [host, guest, third] = await room('shared', 3);
+  await setup([host, guest, third], { source: 'players', guessRule: 'precision', rounds: 1 });
+  await host.ok('word', playerWord('Banana'));
+  await finishReading([host, guest, third]);
+  const guess = { kind: 'word', value: 'BANNER' };
+  const replies = await Promise.all([guest.ok('guess', guess), third.ok('guess', guess)]);
+  assert.deepEqual(replies.map(({ precisionCount }) => precisionCount ?? 0).sort(), [0, 3]);
+  const { match } = await guest.until(({ match }) => match.progress.every(({ lives }) => lives === 5));
+  assert(match.progress.every(({ points }) => points === 0));
+  assert.deepEqual(match.precisionPositions, [0, 1, 2]);
+  await guest.ok('guess', { kind: 'letter', value: 'B' });
+  await guest.until(({ match }) => match.letters.B === 'correct');
+  assert(guest.state.match.progress.every(({ points }) => points === 0));
+  await guest.ok('guess', { kind: 'word', value: 'BANANA' });
+  const { match: result } = await guest.until(({ match }) => match.phase === 'final');
+  assert.equal(result.performance.correct, 2);
+  assert.equal(result.performance.attempts, 3);
+  assert.equal(result.report.find(({ id }) => id === guest.state.self).points, 500);
+});
+
+
+for (const category of ['Cricket', 'IPL']) {
+  for (const mode of ['duel', 'independent', 'turn', 'shared']) {
+    test([mode, category, 'uses the selected difficulty and private clues'].join(' '), async (t) => {
+      const { room, setup, finishReading } = await arcade(t);
+      const players = await room(mode);
+      const [host, guest] = players;
+      await setup(players, { category, difficulty: 'Nightmare', rounds: 1 }, { holdReading: true });
+      const reading = host.state.match;
+      const selected = [...dictionaryEntries.values()].find(({ riddle }) => riddle === reading.clue.riddle);
+      assert.equal(selected?.category, category);
+      assert.equal(selected?.difficulty, 'Nightmare');
+      assert.deepEqual(guest.state.match.clue, reading.clue);
+      for (const player of players) {
+        assert(!JSON.stringify(player.state.match).includes(selected.answer));
+        assert.equal(player.state.match.secondary, undefined);
+      }
+      await finishReading(players);
+      assert.equal((await host.ok('guess', { kind: 'hint', value: 'clue' })).feedback, 'extra-clue');
+      await host.until(({ match }) => match.secondary === selected.secondary);
+      assert.equal(guest.state.match.secondary, null);
+
+      const solver = mode === 'turn' ? guest : host;
+      if (mode === 'turn') await guest.until(({ match }) => match.canGuess);
+      assert.equal((await solver.ok('guess', { kind: 'word', value: selected.answer })).feedback, 'correct');
+    });
+  }
+}

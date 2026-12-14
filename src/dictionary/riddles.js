@@ -1,3 +1,22 @@
+import { twentySecondBatch } from './riddles-batch-22.js';
+import { twentyFirstBatch } from './riddles-batch-21.js';
+import { twentiethBatch } from './riddles-batch-20.js';
+import { nineteenthBatch } from './riddles-batch-19.js';
+import { eighteenthBatch } from './riddles-batch-18.js';
+import { seventeenthBatch } from './riddles-batch-17.js';
+import { sixteenthBatch } from './riddles-batch-16.js';
+import { fifteenthBatch } from './riddles-batch-15.js';
+import { fourteenthBatch } from './riddles-batch-14.js';
+import { thirteenthBatch } from './riddles-batch-13.js';
+import { twelfthBatch } from './riddles-batch-12.js';
+import { eleventhBatch } from './riddles-batch-11.js';
+import { tenthBatch } from './riddles-batch-10.js';
+import { ninthBatch } from './riddles-batch-09.js';
+import { eighthBatch } from './riddles-batch-08.js';
+import { seventhBatch } from './riddles-batch-07.js';
+import { sixthBatch } from './riddles-batch-06.js';
+import { fifthBatch } from './riddles-batch-05.js';
+import { fourthBatch } from './riddles-batch-04.js';
 import { thirdBatch } from './riddles-batch-03.js';
 import { nextBatch } from './riddles-batch-02.js';
 
@@ -126,5 +145,5 @@ const firstBatch = {
   LEOPOLDBLOOM: ['I cross one city in a day and carry an ancient voyage in my pockets.', 'The Dublin advertising canvasser is a central figure in James Joyce’s Ulysses.'],
 };
 
-export const clueBatches = [firstBatch, nextBatch, thirdBatch];
+export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch];
 export const writtenClues = Object.assign({}, ...clueBatches);

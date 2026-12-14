@@ -1,13 +1,16 @@
+import { revealPositionMatches } from './precision.js';
 import { answerKey, formatWord } from './word-format.js';
 
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
 
-export function createRound({ answer, lives, seconds, secondary = null }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
+export function createRound({ answer, lives, seconds, secondary = null, guessRule = 'classic' }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
   const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
+  const positions = new Set();
   const solution = formatWord(answer).toUpperCase();
+  const solutionKey = answerKey(solution);
   let remainingLives = lives;
   let attempts = 0;
   let correct = 0;
@@ -25,8 +28,12 @@ export function createRound({ answer, lives, seconds, secondary = null }, { now 
     if (outcome === 'playing' && time >= deadline) finish('timeout', deadline);
   }
 
+  function tiles() {
+    return [...solution].map((letter, index) => !isLetter(letter) || letters.has(letter) || positions.has(index) ? letter : null);
+  }
+
   function missingLetters() {
-    return [...new Set([...solution].filter((letter) => isLetter(letter) && !letters.has(letter)))];
+    return [...new Set([...solution].filter((letter, index) => isLetter(letter) && !letters.has(letter) && !positions.has(index)))];
   }
 
   function apply(action, value, time = now()) {
@@ -49,13 +56,15 @@ export function createRound({ answer, lives, seconds, secondary = null }, { now 
       if (words.has(word)) return 'repeat';
       words.add(word);
       attempts++;
-      if (word === answerKey(solution)) {
+      if (word === solutionKey) {
         correct++;
-        for (const letter of missingLetters()) letters.set(letter, 'correct');
+        for (const letter of solution) if (isLetter(letter)) letters.set(letter, 'correct');
+        feedback = 'correct';
       } else {
         remainingLives--;
+        const precisionCount = guessRule === 'precision' ? revealPositionMatches(solution, word, letters, positions) : 0;
+        feedback = precisionCount ? { feedback: 'incorrect', precisionCount } : 'incorrect';
       }
-      feedback = missingLetters().length ? 'incorrect' : 'correct';
     } else if (action === 'hint') {
       const choice = value ?? 'letter';
       if (hintUsed || remainingLives <= 1 || (choice === 'clue' && !secondary)) return 'unavailable';
@@ -71,8 +80,8 @@ export function createRound({ answer, lives, seconds, secondary = null }, { now 
     } else {
       return 'invalid';
     }
-    if (!missingLetters().length) finish('won', time);
-    else if (!remainingLives) finish('lost', time);
+    if (!remainingLives) finish('lost', time);
+    else if (!missingLetters().length) finish('won', time);
     return feedback;
   }
 
@@ -80,7 +89,8 @@ export function createRound({ answer, lives, seconds, secondary = null }, { now 
     expire(time);
     return {
       outcome,
-      tiles: [...solution].map((letter) => !isLetter(letter) || letters.has(letter) ? letter : null),
+      tiles: tiles(),
+      precisionPositions: [...positions].filter((index) => !letters.has(solution[index])),
       letters: Object.fromEntries(letters),
       remainingLives,
       secondary: secondaryRevealed ? secondary : null,

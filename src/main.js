@@ -1,3 +1,4 @@
+import { GUESS_RULES, precisionFeedback } from './precision.js';
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
 import { DEFAULT_CLUE_SETTINGS } from './clue-options.js';
 import { localId, readStored, SESSION_KEY } from './browser-storage.js';
@@ -6,7 +7,7 @@ import { record } from './player-records.js';
 import { independentScore } from './scoring.js';
 import { playSound, unlockAudio } from './audio.js';
 import { version } from '../package.json';
-import { applyDisplay } from './preferences.js';
+import { applyDisplay, preferences, updatePreferences } from './preferences.js';
 import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
@@ -21,7 +22,7 @@ import { drawArcade, react } from './art.js';
 const app = document.querySelector('#app');
 document.querySelector('.version').textContent = `V${version}`;
 applyDisplay();
-const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, ...DEFAULT_CLUE_SETTINGS };
+const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, ...DEFAULT_CLUE_SETTINGS, guessRule: preferences().guessRule };
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
@@ -115,6 +116,7 @@ function configure() {
           <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
+          <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
           ${clueSettings(settings)}
           <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
           <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
@@ -240,7 +242,7 @@ const feedbackText = {
   unavailable: 'Hint unavailable.',
 };
 
-function renderRound(feedback) {
+function renderRound(feedback, precisionCount) {
   const state = round.snapshot();
   if (state.outcome !== 'playing') {
     results(state);
@@ -253,13 +255,13 @@ function renderRound(feedback) {
   board.canvas.parentElement.classList.toggle('last-life-stage', state.remainingLives === 1);
   board.lives.textContent = `♥ ${state.remainingLives} / ${settings.lives}`;
   board.word.setAttribute('aria-label', state.tiles.map((tile) => tile ?? 'blank').join(' '));
-  board.word.innerHTML = state.tiles.map((tile) => {
+  board.word.innerHTML = state.tiles.map((tile, index) => {
     if (tile === ' ') return '|';
-    const status = tile === null ? 'hidden' : state.letters[tile] ?? 'punctuation';
+    const status = tile === null ? 'hidden' : state.letters[tile] ?? (state.precisionPositions.includes(index) ? 'precision' : 'punctuation');
     return `<span class="tile ${status}">${escapeHtml(tile)}</span>`;
   }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
   if (feedback) {
-    board.feedback.textContent = feedbackText[feedback];
+    board.feedback.textContent = precisionCount ? precisionFeedback(precisionCount) : feedbackText[feedback];
     board.feedback.dataset.feedback = feedback;
   }
   board.hint.disabled = !state.hintAvailable;
@@ -303,9 +305,10 @@ function results(state) {
 
 function guess(action, value) {
   if (!board) return;
-  const feedback = round.apply(action, value);
+  const result = round.apply(action, value);
+  const { feedback, precisionCount } = typeof result === 'string' ? { feedback: result } : result;
   if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(feedback)) playSound(feedback === 'extra-clue' ? 'hint' : feedback);
-  renderRound(feedback);
+  renderRound(feedback, precisionCount);
 }
 
 app.addEventListener('click', (event) => {
@@ -339,6 +342,7 @@ app.addEventListener('submit', (event) => {
       seconds: Number(data.get('seconds')),
       readingSeconds: Number(data.get('readingSeconds')),
       clueMode: data.get('clueMode'),
+      guessRule: updatePreferences({ guessRule: data.get('guessRule') }).guessRule,
     });
     start();
   } else if (event.target.id === 'word-guess') {

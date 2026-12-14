@@ -42,4 +42,45 @@
 - Latest content checkpoint: `248eb19` (batch 3). The following verification checkpoint records the development version, tests, and this handoff.
 - Validation at the handoff: 57 automated tests; Vite production build; npm audit (zero findings); production `/health`; Chromium desktop keyboard/hover and mobile-emulated tap, paid hints in solo and 1v1, per-player clue privacy, round reconnect, rich pack editing, and TXT/JSON exports. Local load passed with 8 rooms, 48 clients, and 240 acknowledged guesses.
 - Known limitations: the built-in solo clue catalog is a public asset loaded by solo play. Multiplayer room state withholds the chosen answer and extra-clue text until their respective reveal, and private authored room clues are never in the public solo asset. Native mobile, manual screen-reader and Render staging checks are pending.
-- Exact next step: run `npm run audit:clues -- --list-missing`, select the next ~100 uncatalogued entries with emphasis on General English Medium and underrepresented categories, add their primary/secondary pairs as a separate module and register it in `src/dictionary/riddles.js`. Run the audit and tests before committing and pushing that batch. Continue until the strict completeness gate passes, review clues across all four difficulties, rerun manual and automated release checks, then set stable 1.1.0. Keep draft PR #5 as the sole v1.1 review thread.
+- Exact next step: run `npm run audit:clues -- --list-missing`, select the next ~100 uncatalogued entries with emphasis on General English Medium and underrepresented categories, add their primary/secondary pairs as a separate module and register it in `src/dictionary/riddles.js`. Run the audit and tests before committing and pushing that batch. Continue until the strict completeness gate passes, review clues across all four difficulties, rerun manual and automated release checks, then set stable 1.1.0. PR #5 covered this checkpoint and has since merged.
+
+## v1.1 Precision and dictionary continuation
+
+- Baseline: PR #5 merged at `1ec93d2` on `main`. The audit confirmed 2,102 entries, 299 complete clue pairs, and 1,803 missing pairs. Continued from that merge on `last-letter-v1.1`.
+- Precision Guessing completed for all five modes and independently committed. Classic remains default. Server-validated position reveals are separate from letters and hints, appear on the shared boards where appropriate, and survive reconnect. Focused regression suite passed (66 total tests).
+- Batch 4: authored and reviewed 98 existing entries, with emphasis on General English Medium and a selection across other categories and all four difficulties. Running total: 397/2,102 complete, 1,705 still missing both clues. The normalized answer list is unchanged, and no spelling fallbacks were added.
+- Batch 5: completed 96 more original answers across General English and the themed categories. Running total: 493/2,102 complete, 1,609 missing. Passed the clue audit and 66 automated tests. Production Chromium also verified 320 px touch Solo (including rule persistence) and desktop Shared-board Precision with reconnect; the 48-client load run completed 240 guesses.
+- Batch 6: recovered and reviewed 93 authored pairs from the interrupted workspace. Running total: 586/2,102 complete, 1,516 missing. The clue audit and all 66 automated tests passed.
+- Batch 7: added 92 complete pairs across all 13 categories. Running total: 678/2,102 complete (32.25%), with 1,424 pairs missing. All entries without a pair use the category fallback.
+- Batch 8: completed 103 additional pairs, including general vocabulary and entries from all 12 other categories. Running total: 781/2,102 complete (37.16%), with 1,321 pairs missing. The clue audit and focused catalog tests passed.
+- Batch 9: added 100 original clue pairs across all 13 categories and all four difficulties. Running total: 881/2,102 complete (41.91%), with 1,221 pairs missing. The clue audit and focused catalog tests passed.
+- Batch 10: added 106 original clue pairs. Running total: 987/2,102 complete (46.96%), with 1,115 pairs missing. The clue audit and focused catalog tests passed.
+- Batch 11: added 106 original clue pairs and passed the clue audit and focused catalog tests. Running total: 1,093/2,102 complete (52.00%), with 1,009 pairs missing.
+- Batch 12: added 104 original clue pairs. Running total: 1,197/2,102 complete (56.95%), with 905 pairs missing. The clue audit and focused catalog tests passed.
+
+- Batch 13: added 103 reviewed clue pairs, emphasizing Geography and General English. Running total: 1,300/2,102 complete (61.85%), with 802 pairs missing. The standard audit and focused catalog tests passed.
+
+- Batch 14: completed 100 additional original clue pairs. Running total: 1,400/2,102 complete (66.60%), with 702 pairs missing. The standard audit and focused catalog tests passed.
+
+- Batch 15: completed 104 more original clue pairs. Running total: 1,504/2,102 complete (71.55%), with 598 pairs missing. The standard audit and focused catalog tests passed.
+
+- Batch 16: completed 97 more original clue pairs. Running total: 1,601/2,102 complete (76.17%), with 501 pairs missing. The standard audit and focused catalog tests passed.
+
+- Batch 17: completed all remaining Gaming, Anime and Manga, and Geography entries, adding 100 pairs. Running total: 1,701/2,102 complete (80.92%), with 401 pairs missing.
+
+- Batch 18: added 100 reviewed pairs, completing Movies, TV Series, Animals, Food and Drinks, and Science and Technology. Running total: 1,801/2,102 complete (85.68%), with 301 pairs missing.
+
+- Batch 19: wrote 99 pairs, completing Sports, Mythology, History, and Famous Characters. Running total: 1,900/2,102 complete (90.39%), with 202 pairs missing, all in General English.
+
+- Batch 20: added 100 General English pairs, completing the remaining Medium and Hard entries. Running total: 2,000/2,102 complete (95.15%), with 102 Nightmare pairs missing.
+
+- Batch 21: completed the final 102 original pairs. The strict clue audit passed with 2,102 primary riddles and 2,102 secondary clues (100% of the original catalog).
+
+- Batch 22: added 96 unique answers with two complete clues each. Cricket and IPL each contribute 48 entries, 12 per difficulty. The categories use the existing Solo and host selectors, built-in rotation, Mixed Categories, and custom pack mixing.
+
+### Current preview checkpoint
+
+- Original catalog checkpoint `5c05d7f`. All 2,102 original answers are preserved with both clues. The expanded catalog contains 2,198 primary riddles and 2,198 secondary clues (100% coverage). The strict audit found zero missing pairs.
+- Batch 22 passed 74 automated tests, including both new categories in each of the four online modes. Those tests cover category and difficulty, shared reading clues, answer secrecy, private paid clues, and solving. Production build and local `/health` passed. Chromium passed Cricket in 320 px touch-emulated Solo play and IPL in desktop Solo, including reading, the paid clue, and a correct answer. npm audit found zero vulnerabilities.
+- Next: add Indian Cinema, Indian Cuisine, Indian Geography, Indian History, Indian Culture and Festivals, and Karnataka Special. Then add Football, Automobiles, and Computers and Programming. Continue in batches of roughly 100 unique, fully clued entries and preserve all four difficulty levels. The approximate dictionary target remains 3,000–3,500 entries, subject to clue quality.
+- Continue on `last-letter-v1.1` using draft PR [#6](https://github.com/Dhanush0515/last-letter/pull/6). Retain `1.1.0-dev.0` until the remaining release requirements pass. Physical mobile, screen-reader, and Render staging checks remain pending.

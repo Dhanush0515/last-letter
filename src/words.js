@@ -1,5 +1,6 @@
 import { original } from './dictionary/original.js';
 import { topics } from './dictionary/topics.js';
+import { cricket } from './dictionary/cricket.js';
 import { english } from './dictionary/english.js';
 import { answerKey, formatWord, wordAnswer } from './word-format.js';
 
@@ -23,6 +24,16 @@ for (const [index, level] of english.entries()) {
     seen.add(key);
     named['General English'][index].push(word);
   }
+}
+
+for (const [category, levels] of Object.entries(cricket)) {
+  named[category] = levels.map((level) => level.split('|').map((answer) => {
+    const word = formatWord(answer);
+    const key = answerKey(word);
+    if (seen.has(key)) throw new Error(`Duplicate dictionary answer: ${word}`);
+    seen.add(key);
+    return word;
+  }));
 }
 
 export const WORD_PACKS = {
