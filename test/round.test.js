@@ -75,14 +75,15 @@ test('untimed rounds report elapsed time and freeze it when won', () => {
   assert.equal(round.snapshot().secondsLeft, null);
 });
 
-test('dictionary has 14 categories, 2000 normalized unique entries, and rotating answers', () => {
-  assert.equal(CATEGORIES.length, 14);
+test('dictionary packs cover all difficulties and rotate unique answers', () => {
+  assert.equal(CATEGORIES.length, 16);
   assert.equal(DIFFICULTIES.length, 4);
   const unique = new Set();
   for (const category of CATEGORIES) {
     for (const [index, difficulty] of DIFFICULTIES.entries()) {
       const pack = WORD_PACKS[category][index];
-      assert(pack.length >= 20, `${category} / ${difficulty}`);
+      if (category === 'Cricket' || category === 'IPL') assert.equal(pack.length, 12);
+      else assert(pack.length >= 20, `${category} / ${difficulty}`);
       assert.equal(pickWord(category, difficulty, undefined, () => 0), pack[0]);
       assert.equal(pickWord(category, difficulty, pack[0], () => 0), pack[1]);
       if (category === MIXED_CATEGORY) continue;
@@ -94,7 +95,7 @@ test('dictionary has 14 categories, 2000 normalized unique entries, and rotating
       }
     }
   }
-  assert(unique.size >= 2000);
+  assert.equal(unique.size, 2198);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), unique);
 });
 

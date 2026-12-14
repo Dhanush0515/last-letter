@@ -6,7 +6,8 @@
 - Added a synchronized, configurable reading phase, three clue display modes and a free riddle reveal with hover, touch and keyboard support.
 - Added a one-life choice between a private extra clue and a letter reveal, with one shared use per player per round.
 - Added rich TXT/JSON word packs and required categories and starting riddles for player-selected secret words.
-- Added 1,601 reviewed primary and secondary clue pairs for the original dictionary. The remaining 501 built-in answers show their category while they await authored clues.
+- Completed primary and secondary clues for all 2,102 original answers.
+- Added Cricket and IPL, each with 48 fully clued answers across four difficulty levels. The dictionary now has 2,198 distinct answers.
 
 ## 1.0.0
 

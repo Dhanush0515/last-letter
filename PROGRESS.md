@@ -76,10 +76,11 @@
 
 - Batch 21: completed the final 102 original pairs. The strict clue audit passed with 2,102 primary riddles and 2,102 secondary clues (100% of the original catalog).
 
+- Batch 22: added 96 unique answers with two complete clues each. Cricket and IPL each contribute 48 entries, 12 per difficulty. The categories use the existing Solo and host selectors, built-in rotation, Mixed Categories, and custom pack mixing.
+
 ### Current preview checkpoint
 
-- Content checkpoint `16dd294`. All 2,102 original answers remain, with 1,601 reviewed primary riddles and 1,601 secondary clues. Coverage is 76.17%. The 501 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
-- Remaining pairs by category: General English 254, Gaming 42, Anime and Manga 49, Movies 47, Geography 9, TV Series 11, Animals 10, Food and Drinks 8, Science and Technology 13, Sports 14, Mythology 15, History 15, and Famous Characters 14.
-- Batch 16 passed all 66 automated tests, the standard clue audit, the production build, and local production `/health`. The strict audit reports 501 missing pairs. The previous checkpoint `a333ce7` passed desktop and mobile-emulated Chromium smoke tests and a bounded local run with 48 WebSocket clients and 240 acknowledged guesses. Physical mobile, manual screen-reader, and Render staging checks remain pending.
-- Next batch: use `npm run audit:clues -- --list-missing` and continue with roughly 100 pairs. Prioritize General English, Gaming, Anime and Manga, and Movies, review each clue for difficulty and factual accuracy, and run the audit before committing and pushing each batch. Complete the existing dictionary before starting Cricket and IPL, the six other India-focused categories, and the three international categories. No expansion entries have been added, and the version remains `1.1.0-dev.0`.
-- Continue on `last-letter-v1.1` using draft PR [#6](https://github.com/Dhanush0515/last-letter/pull/6).
+- Original catalog checkpoint `5c05d7f`. All 2,102 original answers are preserved with both clues. The expanded catalog contains 2,198 primary riddles and 2,198 secondary clues (100% coverage). The strict audit found zero missing pairs.
+- Batch 22 passed 74 automated tests, including both new categories in each of the four online modes. Those tests cover category and difficulty, shared reading clues, answer secrecy, private paid clues, and solving. Production build and local `/health` passed. Chromium passed Cricket in 320 px touch-emulated Solo play and IPL in desktop Solo, including reading, the paid clue, and a correct answer. npm audit found zero vulnerabilities.
+- Next: add Indian Cinema, Indian Cuisine, Indian Geography, Indian History, Indian Culture and Festivals, and Karnataka Special. Then add Football, Automobiles, and Computers and Programming. Continue in batches of roughly 100 unique, fully clued entries and preserve all four difficulty levels. The approximate dictionary target remains 3,000–3,500 entries, subject to clue quality.
+- Continue on `last-letter-v1.1` using draft PR [#6](https://github.com/Dhanush0515/last-letter/pull/6). Retain `1.1.0-dev.0` until the remaining release requirements pass. Physical mobile, screen-reader, and Render staging checks remain pending.

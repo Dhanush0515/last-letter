@@ -1,8 +1,8 @@
 # Last Letter
 
-Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 15 themed categories contain 2,198 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Riddle Update is in development (`1.1.0-dev.0`). It has 1,601 complete built-in clue pairs (76.17% coverage). The 501 entries still awaiting clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Riddle Update is in development (`1.1.0-dev.0`). All 2,102 original answers and all 96 expansion answers have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -26,7 +26,7 @@ You can spend one life per round to reveal a random hidden letter or an availabl
 
 ## Categories
 
-Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, or Famous Characters. Each category supports Easy, Medium, Hard, and Nightmare. Mixed Categories uses the selected difficulty across the entire built-in dictionary and shows each answer’s actual category when the clue settings allow it.
+Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, Famous Characters, Cricket, or IPL. Each category supports Easy, Medium, Hard, and Nightmare. Cricket and IPL each have 48 answers, with 12 per difficulty. Cricket covers the rules, grounds, players, and traditions of the wider sport. IPL focuses on franchises, players, awards, auction rules, and moments from Indian Premier League seasons. Mixed Categories uses the selected difficulty across the entire built-in dictionary and shows each answer’s actual category when the clue settings allow it.
 
 ## Full-word guessing
 

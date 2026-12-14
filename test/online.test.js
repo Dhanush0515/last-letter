@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { io as connect } from 'socket.io-client';
 import { createArcade } from '../server/index.js';
+import { dictionaryEntries } from '../src/clues.js';
 import { independentScore } from '../server/match.js';
 
 const submittedWords = {
@@ -696,3 +697,32 @@ test('simultaneous shared precision guesses award only the first positional reve
   assert.equal(result.performance.attempts, 3);
   assert.equal(result.report.find(({ id }) => id === guest.state.self).points, 500);
 });
+
+
+for (const category of ['Cricket', 'IPL']) {
+  for (const mode of ['duel', 'independent', 'turn', 'shared']) {
+    test([mode, category, 'uses the selected difficulty and private clues'].join(' '), async (t) => {
+      const { room, setup, finishReading } = await arcade(t);
+      const players = await room(mode);
+      const [host, guest] = players;
+      await setup(players, { category, difficulty: 'Nightmare', rounds: 1 }, { holdReading: true });
+      const reading = host.state.match;
+      const selected = [...dictionaryEntries.values()].find(({ riddle }) => riddle === reading.clue.riddle);
+      assert.equal(selected?.category, category);
+      assert.equal(selected?.difficulty, 'Nightmare');
+      assert.deepEqual(guest.state.match.clue, reading.clue);
+      for (const player of players) {
+        assert(!JSON.stringify(player.state.match).includes(selected.answer));
+        assert.equal(player.state.match.secondary, undefined);
+      }
+      await finishReading(players);
+      assert.equal((await host.ok('guess', { kind: 'hint', value: 'clue' })).feedback, 'extra-clue');
+      await host.until(({ match }) => match.secondary === selected.secondary);
+      assert.equal(guest.state.match.secondary, null);
+
+      const solver = mode === 'turn' ? guest : host;
+      if (mode === 'turn') await guest.until(({ match }) => match.canGuess);
+      assert.equal((await solver.ok('guess', { kind: 'word', value: selected.answer })).feedback, 'correct');
+    });
+  }
+}
