@@ -58,7 +58,9 @@
 - Batch 11: added 106 original clue pairs and passed the clue audit and focused catalog tests. Running total: 1,093/2,102 complete (52.00%), with 1,009 pairs missing.
 - Batch 12: added 104 original clue pairs. Running total: 1,197/2,102 complete (56.95%), with 905 pairs missing. The clue audit and focused catalog tests passed.
 
-- Batch 13: added 103 reviewed clue pairs, including 26 Geography answers and 54 General English answers. Running total: 1,300/2,102 complete (61.85%), with 802 pairs missing. The standard audit and focused catalog tests passed.
+- Batch 13: added 103 reviewed clue pairs, emphasizing Geography and General English. Running total: 1,300/2,102 complete (61.85%), with 802 pairs missing. The standard audit and focused catalog tests passed.
+
+- Batch 14: completed 100 additional original clue pairs. Running total: 1,400/2,102 complete (66.60%), with 702 pairs missing. The standard audit and focused catalog tests passed.
 
 ### Current preview checkpoint
 
