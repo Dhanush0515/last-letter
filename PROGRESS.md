@@ -56,3 +56,4 @@
 - Batch 9: added 100 original clue pairs across all 13 categories and all four difficulties. Running total: 881/2,102 complete (41.91%), with 1,221 pairs missing. The clue audit and focused catalog tests passed.
 - Batch 10: added 106 original clue pairs. Running total: 987/2,102 complete (46.96%), with 1,115 pairs missing. The clue audit and focused catalog tests passed.
 - Batch 11: added 106 original clue pairs and passed the clue audit and focused catalog tests. Running total: 1,093/2,102 complete (52.00%), with 1,009 pairs missing.
+- Batch 12: added 104 original clue pairs. Running total: 1,197/2,102 complete (56.95%), with 905 pairs missing. The clue audit and focused catalog tests passed.
