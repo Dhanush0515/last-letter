@@ -68,6 +68,8 @@
 
 - Batch 17: completed all remaining Gaming, Anime and Manga, and Geography entries, adding 100 pairs. Running total: 1,701/2,102 complete (80.92%), with 401 pairs missing.
 
+- Batch 18: added 100 reviewed pairs, completing Movies, TV Series, Animals, Food and Drinks, and Science and Technology. Running total: 1,801/2,102 complete (85.68%), with 301 pairs missing.
+
 ### Current preview checkpoint
 
 - Content checkpoint `16dd294`. All 2,102 original answers remain, with 1,601 reviewed primary riddles and 1,601 secondary clues. Coverage is 76.17%. The 501 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
