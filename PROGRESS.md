@@ -72,6 +72,8 @@
 
 - Batch 19: wrote 99 pairs, completing Sports, Mythology, History, and Famous Characters. Running total: 1,900/2,102 complete (90.39%), with 202 pairs missing, all in General English.
 
+- Batch 20: added 100 General English pairs, completing the remaining Medium and Hard entries. Running total: 2,000/2,102 complete (95.15%), with 102 Nightmare pairs missing.
+
 ### Current preview checkpoint
 
 - Content checkpoint `16dd294`. All 2,102 original answers remain, with 1,601 reviewed primary riddles and 1,601 secondary clues. Coverage is 76.17%. The 501 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
