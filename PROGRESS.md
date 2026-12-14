@@ -53,3 +53,4 @@
 - Batch 6: recovered and reviewed 93 authored pairs from the interrupted workspace. Running total: 586/2,102 complete, 1,516 missing. The clue audit and all 66 automated tests passed.
 - Batch 7: added 92 complete pairs across all 13 categories. Running total: 678/2,102 complete (32.25%), with 1,424 pairs missing. All entries without a pair use the category fallback.
 - Batch 8: completed 103 additional pairs, including general vocabulary and entries from all 12 other categories. Running total: 781/2,102 complete (37.16%), with 1,321 pairs missing. The clue audit and focused catalog tests passed.
+- Batch 9: added 100 original clue pairs across all 13 categories and all four difficulties. Running total: 881/2,102 complete (41.91%), with 1,221 pairs missing. The clue audit and focused catalog tests passed.
