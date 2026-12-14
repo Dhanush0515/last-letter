@@ -64,6 +64,8 @@
 
 - Batch 15: completed 104 more original clue pairs. Running total: 1,504/2,102 complete (71.55%), with 598 pairs missing. The standard audit and focused catalog tests passed.
 
+- Batch 16: completed 97 more original clue pairs. Running total: 1,601/2,102 complete (76.17%), with 501 pairs missing. The standard audit and focused catalog tests passed.
+
 ### Current preview checkpoint
 
 - Content checkpoint `1669d8c`. All 2,102 original answers remain, with 1,197 reviewed primary riddles and 1,197 secondary clues. Coverage is 56.95%. The 905 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
