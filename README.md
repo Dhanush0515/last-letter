@@ -2,7 +2,7 @@
 
 Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 13 themed categories contain 2,102 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Riddle Update is in development (`1.1.0-dev.0`). It has 299 complete built-in clue pairs. The 1,803 entries still awaiting both clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Riddle Update is in development (`1.1.0-dev.0`). It has 1,197 complete built-in clue pairs (56.95% coverage). The 905 entries still awaiting clues use their category alone. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -23,6 +23,10 @@ Stop the developer server before running `npm start` on the same port. Both comm
 Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
 You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
+
+## Categories
+
+Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, or Famous Characters. Each category supports Easy, Medium, Hard, and Nightmare. Mixed Categories uses the selected difficulty across the entire built-in dictionary and shows each answer’s actual category when the clue settings allow it.
 
 ## Full-word guessing
 

@@ -42,7 +42,7 @@
 - Latest content checkpoint: `248eb19` (batch 3). The following verification checkpoint records the development version, tests, and this handoff.
 - Validation at the handoff: 57 automated tests; Vite production build; npm audit (zero findings); production `/health`; Chromium desktop keyboard/hover and mobile-emulated tap, paid hints in solo and 1v1, per-player clue privacy, round reconnect, rich pack editing, and TXT/JSON exports. Local load passed with 8 rooms, 48 clients, and 240 acknowledged guesses.
 - Known limitations: the built-in solo clue catalog is a public asset loaded by solo play. Multiplayer room state withholds the chosen answer and extra-clue text until their respective reveal, and private authored room clues are never in the public solo asset. Native mobile, manual screen-reader and Render staging checks are pending.
-- Exact next step: run `npm run audit:clues -- --list-missing`, select the next ~100 uncatalogued entries with emphasis on General English Medium and underrepresented categories, add their primary/secondary pairs as a separate module and register it in `src/dictionary/riddles.js`. Run the audit and tests before committing and pushing that batch. Continue until the strict completeness gate passes, review clues across all four difficulties, rerun manual and automated release checks, then set stable 1.1.0. Keep draft PR #5 as the sole v1.1 review thread.
+- Exact next step: run `npm run audit:clues -- --list-missing`, select the next ~100 uncatalogued entries with emphasis on General English Medium and underrepresented categories, add their primary/secondary pairs as a separate module and register it in `src/dictionary/riddles.js`. Run the audit and tests before committing and pushing that batch. Continue until the strict completeness gate passes, review clues across all four difficulties, rerun manual and automated release checks, then set stable 1.1.0. PR #5 covered this checkpoint and has since merged.
 
 ## v1.1 Precision and dictionary continuation
 
@@ -57,3 +57,11 @@
 - Batch 10: added 106 original clue pairs. Running total: 987/2,102 complete (46.96%), with 1,115 pairs missing. The clue audit and focused catalog tests passed.
 - Batch 11: added 106 original clue pairs and passed the clue audit and focused catalog tests. Running total: 1,093/2,102 complete (52.00%), with 1,009 pairs missing.
 - Batch 12: added 104 original clue pairs. Running total: 1,197/2,102 complete (56.95%), with 905 pairs missing. The clue audit and focused catalog tests passed.
+
+### Current preview checkpoint
+
+- Content checkpoint `1669d8c`. All 2,102 original answers remain, with 1,197 reviewed primary riddles and 1,197 secondary clues. Coverage is 56.95%. The 905 entries lacking both clues use the category fallback. There are zero spelling-based fallbacks.
+- Remaining pairs by category: General English 487, Gaming 51, Anime and Manga 57, Movies 55, Geography 91, TV Series 19, Animals 18, Food and Drinks 16, Science and Technology 21, Sports 22, Mythology 23, History 23, and Famous Characters 22.
+- Validation passed for this preview: 66 automated tests, standard clue audit, production build and `/health`, and desktop and mobile-emulated Chromium smoke tests. The bounded local load test passed with eight rooms, 48 WebSocket clients, and 240 acknowledged guesses (p95 35.32 ms). The strict clue audit still reports the 905 missing pairs. Physical mobile, manual screen-reader, and Render staging checks remain pending.
+- Next batch: use `npm run audit:clues -- --list-missing` and continue with roughly 100 pairs. Prioritize General English and Geography, review each clue for difficulty and factual accuracy, and run the audit before committing and pushing each batch. Complete the existing dictionary before starting Cricket and IPL, the six other India-focused categories, and the three international categories. No expansion entries have been added, and the version remains `1.1.0-dev.0`.
+- Continue on `last-letter-v1.1` using draft PR [#6](https://github.com/Dhanush0515/last-letter/pull/6).
