@@ -51,6 +51,12 @@ Solo and online setup support searchable category groups, Select all, Clear all,
 
 Solo history is stored in this browser profile. Online history is held by the server for the lifetime of the room, including rematches, reconnects, and host migration. A server restart or room expiry clears online history.
 
+## Reactions and predictions
+
+Online players can send preset emoji reactions and quick messages within their room. A room member can send three in six seconds. Players who submitted the answer or already solved their individual board wait until results to send again. Reaction sounds and motion have independent controls in Settings.
+
+An eliminated player can predict the winner when at least two active competitors remain. Each spectator gets one private prediction per round. Results show correct picks, including a pick for a tied winner. Predictions never change competitive scores.
+
 ## Presets and Second Chance
 
 Casual, Competitive, and Hardcore fill in the host’s lobby settings. Edit any field before saving. Custom uses the current settings as entered. Casual enables optional perks including a three-slot loadout, while Competitive and Hardcore default to power-ups and Chaos off.

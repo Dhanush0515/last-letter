@@ -12,6 +12,7 @@ import { io } from 'socket.io-client';
 import { buildWordPool, poolDescription } from './word-pool.js';
 import { bindFilterControls, refreshFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
 import { normalizeWordFilters } from './word-filters.js';
+import { QUICK_MESSAGES, REACTIONS, signalLabel } from './room-signals.js';
 import { CHAOS_MODIFIERS, OPTION_LIMITS, PARTY_PRESETS, POWER_UPS, chaosRestriction, powerRestriction } from './party-options.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
@@ -354,6 +355,45 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         powers.inventory.length ? 'One activation per round.' : 'No powers selected.'}</p>` : ''}</section>`;
   }
 
+  function signalsPanel(match) {
+    return `<details class="room-signals">
+      <summary>Reactions &amp; quick messages</summary>
+      <p class="room-signal-lock" ${match.signalsAllowed ? 'hidden' : ''}>Sending opens after this round when you know the answer.</p>
+      <fieldset id="online-signal-controls" ${match.signalsAllowed ? '' : 'disabled'}>
+        <legend class="visually-hidden">Send a preset</legend>
+        <div class="signal-buttons">${Object.entries(REACTIONS).map(([id, [emoji, label]]) =>
+          `<button class="online-button" type="button" data-online="signal" data-kind="reaction" data-signal="${id}" aria-label="${label}">${emoji}</button>`).join('')}</div>
+        <div class="signal-buttons">${Object.entries(QUICK_MESSAGES).map(([id, label]) =>
+          `<button class="online-button" type="button" data-online="signal" data-kind="quick" data-signal="${id}">${label}</button>`).join('')}</div>
+      </fieldset>
+    </details>
+    <p id="room-signal-feed" role="status" hidden></p>`;
+  }
+
+  function predictionsPanel(match) {
+    const choices = match.predictionChoices ?? [];
+    return `<section id="online-prediction" ${match.prediction || choices.length ? '' : 'hidden'}>
+      ${match.prediction ? `<p>Prediction locked · ${playerName(match.prediction)}</p>` : choices.length ? `
+        <h2>Predict the round winner</h2>
+        <p>Pick one remaining player. Predictions leave match scores unchanged.</p>
+        <div class="signal-buttons">${choices.map((id) => `<button class="online-button" type="button" data-online="predict" data-player="${id}">
+          ${playerName(id)}</button>`).join('')}</div>` : ''}
+    </section>`;
+  }
+
+  function sendSignal(button) {
+    const match = state?.match;
+    if (!socket.connected || !match?.signalsAllowed) return;
+    socket.timeout(3000).emit('room:action', {
+      action: 'signal', sequence: ++sequence, matchId: match.matchId, roundId: match.roundId,
+      kind: button.dataset.kind, value: button.dataset.signal,
+    }, (error, response) => {
+      if (closed || state?.match?.matchId !== match.matchId || state?.match?.roundId !== match.roundId) return;
+      if (error) message('The reaction did not send. Try again.');
+      else if (!response?.ok) message(response?.error ?? 'The reaction did not send.');
+    });
+  }
+
   function gameplay(match) {
     const heading = `<h1 class="screen-title" tabindex="-1">ROUND ${match.number} / ${state.settings.rounds}</h1>`;
     if (match.phase === 'words') return `${heading}${cards()}
@@ -395,7 +435,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       <button id="online-extra-hint" data-online="hint" data-hint="clue" ${disabled || !match.hint || !match.extraClueAvailable ? 'disabled' : ''}>EXTRA CLUE · −1 LIFE</button>
       <button id="online-letter-hint" data-online="hint" data-hint="letter" ${disabled || !match.hint ? 'disabled' : ''}>REVEAL LETTER · −1 LIFE</button></div>
       ${powerPanel(match)}
-      <p id="online-secondary" class="reading-riddle" role="status" ${match.secondary ? '' : 'hidden'}>${escapeHtml(match.secondary ?? '')}</p>`;
+      <p id="online-secondary" class="reading-riddle" role="status" ${match.secondary ? '' : 'hidden'}>${escapeHtml(match.secondary ?? '')}</p>
+      ${predictionsPanel(match)}
+      ${signalsPanel(match)}`;
   }
 
   function results(match, host) {
@@ -414,6 +456,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           `<div><strong>${ordinal(rank)}</strong>${avatar(state.players.find((player) => player.id === id)?.avatar)}<span>${playerName(id)}</span></div>`).join('')}</div>` : ''}
       ${matchAwards && final ? `<p class="achievement-toast">${matchAwards} achievement${matchAwards === 1 ? '' : 's'} unlocked</p>` : ''}
       ${leaderboard(match.report, 'Round leaderboard')}${leaderboard(match.totals, 'Match leaderboard')}
+      ${match.correctPredictions.length ? `<section><h2>Correct predictions</h2><ul class="rank-list">
+        ${match.correctPredictions.map(({ voter, target }) => `<li>${playerName(voter)} picked ${playerName(target)}</li>`).join('')}</ul></section>` : ''}
+      ${signalsPanel(match)}
       ${host ? `<div class="online-buttons">${final ? '<button class="primary" data-online="rematch">Rematch</button><button class="primary" data-online="lobby">Return to lobby</button>'
         : '<button class="primary" data-online="next">Next round</button>'}</div>` : '<p>Waiting for the host.</p>'}`;
   }
@@ -422,7 +467,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     // Keep the keyboard, input, clue control, feedback region and artwork mounted.
     const view = document.createElement('template');
     view.innerHTML = gameplay(match);
-    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary', '#online-powers', '#online-second-chance']) {
+    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary', '#online-powers', '#online-second-chance', '#online-prediction']) {
       const current = root.querySelector(selector);
       const next = view.content.querySelector(selector);
       const label = next.getAttribute('aria-label');
@@ -439,6 +484,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       control.disabled = next.disabled;
       if (selector === '#online-guess-submit' && control.textContent !== next.textContent) control.textContent = next.textContent;
     }
+    root.querySelector('#online-signal-controls').disabled = !match.signalsAllowed;
+    root.querySelector('.room-signal-lock').hidden = match.signalsAllowed;
     updateKeys();
   }
 
@@ -599,7 +646,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const loadout = ready && form ? new FormData(form).getAll('loadout') : [];
       if (loadout.length > state.settings.powerLimit) return message(`Choose at most ${state.settings.powerLimit} power-ups.`);
       send(action, { ready, loadout });
-    } else if (action === 'power') {
+    } else if (action === 'signal') sendSignal(button);
+    else if (action === 'predict') send('predict', { target: button.dataset.player });
+    else if (action === 'power') {
       if (!send(action, { power: button.dataset.power }) && pending) message('Wait for the current action before using a power-up.');
     } else if (action === 'kick') send(action, { target: button.dataset.player });
     else if (action === 'letter') submitLetter(button.dataset.letter);
@@ -716,6 +765,20 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         next.match.turnVersion !== priorMatch?.turnVersion) clearLetters();
     offset = state.serverTime - performance.now();
     render();
+  });
+  socket.on('room:signal', ({ id, kind, value, matchId, roundId }) => {
+    const match = state?.match;
+    const label = signalLabel(kind, value);
+    const feed = root.querySelector('#room-signal-feed');
+    if (!label || !feed || matchId !== match?.matchId || roundId !== match.roundId) return;
+    const profile = preferences();
+    const name = state.players.find((player) => player.id === id)?.name ?? 'Player';
+    feed.hidden = false;
+    feed.textContent = `${name} · ${label}`;
+    if (profile.reactionSounds) playSound('select');
+    if (profile.reactionMotion && !profile.reducedMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      feed.animate?.([{ opacity: .4 }, { opacity: 1 }], { duration: 180 });
+    }
   });
   socket.on('room:closed', (reason) => {
     state = null;

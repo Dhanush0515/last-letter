@@ -1048,3 +1048,55 @@ test('turn-based Second Chance cannot extend the turn deadline and expiry passes
   await second.until(({ match }) => match.canGuess);
   await first.until(({ match }) => match.spectator);
 });
+
+test('preset messages are scoped to a room, rate limited across reconnect, and muted for setters', async (t) => {
+  const { room, setup, finishReading, client, advance } = await arcade(t);
+  const players = await room('shared');
+  const [setter, guest] = players;
+  const [outsider] = await room('shared');
+  const foreign = [];
+  outsider.socket.on('room:signal', (event) => foreign.push(event));
+  await setup(players, { source: 'players', rounds: 1 });
+  await setter.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  await setter.reject('signal', { kind: 'reaction', value: 'laugh' }, /unavailable/i);
+  await guest.reject('signal', { kind: 'quick', value: 'secret' }, /preset/i);
+  const broadcast = once(setter.socket, 'room:signal', { signal: AbortSignal.timeout(1000) });
+  await guest.ok('signal', { kind: 'reaction', value: 'laugh' });
+  const [event] = await broadcast;
+  assert.deepEqual(event, { id: guest.state.self, kind: 'reaction', value: 'laugh',
+    matchId: guest.state.match.matchId, roundId: guest.state.match.roundId });
+  await guest.ok('signal', { kind: 'quick', value: 'nice' });
+  await guest.ok('signal', { kind: 'reaction', value: 'applause' });
+  const resumed = await client();
+  await resumed.ok('resume', { token: guest.token });
+  await resumed.until(({ match }) => match?.signalsAllowed);
+  await resumed.reject('signal', { kind: 'quick', value: 'gg' }, /too many/i);
+  advance(6000);
+  await resumed.ok('signal', { kind: 'quick', value: 'gg' });
+  assert.deepEqual(foreign, []);
+});
+
+test('only eliminated spectators can lock a prediction with meaningful choices', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared', 4);
+  const [setter, observer, winner, rival] = players;
+  await setup(players, { source: 'players', rounds: 1, lives: 4 });
+  await setter.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  await setter.reject('predict', { target: winner.state.self }, /unavailable/i);
+  await rival.reject('predict', { target: winner.state.self }, /unavailable/i);
+  for (const value of ['Q', 'X', 'Z', 'J']) await observer.ok('guess', { kind: 'letter', value });
+  const eligible = await observer.until(({ match }) => match.predictionChoices?.length === 2);
+  assert.deepEqual(eligible.match.predictionChoices, [winner.state.self, rival.state.self]);
+  await observer.ok('signal', { kind: 'quick', value: 'cooked' });
+  await observer.ok('predict', { target: winner.state.self });
+  await observer.until(({ match }) => match.prediction === winner.state.self);
+  assert.equal(rival.state.match.prediction, undefined);
+  await observer.reject('predict', { target: rival.state.self }, /unavailable/i);
+  await winner.ok('guess', { kind: 'word', value: 'Lantern' });
+  const end = await observer.until(({ match }) => match.phase === 'final');
+  assert.deepEqual(end.match.correctPredictions, [{ voter: observer.state.self, target: winner.state.self }]);
+  assert.equal(end.match.report.find(({ id }) => id === observer.state.self).points, 0);
+  await observer.reject('predict', { target: winner.state.self }, /closed/i);
+});

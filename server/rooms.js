@@ -8,6 +8,7 @@ import { createWordHistory } from '../src/word-history.js';
 import { buildWordPool } from '../src/word-pool.js';
 import { normalizeWordFilters } from '../src/word-filters.js';
 import { requiresHeadStartWords, supportsHeadStart } from './chaos.js';
+import { signalLabel } from '../src/room-signals.js';
 import { CHAOS_MODIFIERS, OPTION_LIMITS, POWER_UPS, chaosRestriction, powerRestriction, validOptions } from '../src/party-options.js';
 import { CATEGORIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
@@ -220,7 +221,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             requireAction(!room.closed && !room.match && room.players.length < (room.settings.mode === 'duel' ? 2 : 6), JOIN_DENIED);
           }
           requireAction(!room.players.some((member) => guestKey(member.name) === guestKey(name)), 'That guest name is already in this room.');
-          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false };
+          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false, signals: windowBudget(3, 6000) };
           room.players.push(player);
           room.host ??= player.id;
           sessions.set(player.token, player);
@@ -318,6 +319,20 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
                 else ({ feedback, precisionCount, streakBonus, protectedMiss, finalAttempt } = result);
               }
               break;
+            case 'signal':
+              requireAction(current && match.canSignal(player.id, time), 'Reactions are unavailable while you know the answer.');
+              requireAction(typeof input.value === 'string' && input.value.length <= 10 && signalLabel(input.kind, input.value), 'Choose a preset reaction or message.');
+              if (!player.signals.take(time)) return ack({ ok: false, error: 'Too many reactions. Try again shortly.' });
+              for (const member of room.players) {
+                if (member.connected && member.socket.conn.writeBuffer.length < 64) member.socket.emit('room:signal', {
+                  id: player.id, kind: input.kind, value: input.value, matchId: room.matchId, roundId: match.roundId,
+                });
+              }
+              break;
+            case 'predict':
+              requireAction(current, 'That round is closed.');
+              match.predict(player.id, input.target, time);
+              break;
             case 'power':
               requireAction(current, 'That round is closed.');
               match.activatePower(player.id, input, time);
@@ -339,7 +354,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             default:
               throw new ActionError('Unknown action.');
           }
-          if (!['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
+          if (action !== 'signal' && !['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
           ack({ ok: true, feedback, precisionCount, streakBonus, protectedMiss, finalAttempt });
         }
         room.touched = time;

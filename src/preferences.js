@@ -4,11 +4,11 @@ import { AVATARS } from './online-options.js';
 
 const KEY = 'last-letter-preferences';
 const defaults = { crt: true, reducedMotion: false, effects: true, master: 65, music: false, musicVolume: 35,
-  nickname: '', avatar: 'ghost', guessRule: 'classic' };
+  nickname: '', avatar: 'ghost', guessRule: 'classic', reactionSounds: false, reactionMotion: true };
 
 function validated(input) {
   const next = { ...defaults };
-  for (const key of ['crt', 'reducedMotion', 'effects', 'music']) {
+  for (const key of ['crt', 'reducedMotion', 'effects', 'music', 'reactionSounds', 'reactionMotion']) {
     if (typeof input?.[key] === 'boolean') next[key] = input[key];
   }
   for (const key of ['master', 'musicVolume']) {
@@ -39,5 +39,7 @@ export function displayControls(settings) {
   return `<fieldset class="preference-group"><legend>Display</legend>
     <label><input type="checkbox" name="crt" ${settings.crt ? 'checked' : ''}> CRT scanlines</label>
     <label><input type="checkbox" name="reducedMotion" ${settings.reducedMotion ? 'checked' : ''}> Reduce motion</label>
+    <label><input type="checkbox" name="reactionMotion" ${settings.reactionMotion ? 'checked' : ''}> Animate room reactions</label>
+    <label><input type="checkbox" name="reactionSounds" ${settings.reactionSounds ? 'checked' : ''}> Play room reaction sounds</label>
   </fieldset>`;
 }

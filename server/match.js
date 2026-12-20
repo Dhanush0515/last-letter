@@ -61,6 +61,7 @@ export class Match {
     this.number++;
     this.roundId++;
     this.report = null;
+    this.predictions = new Map();
     this.words = new Map();
     this.setter = this.settings.mode === 'duel' ? null : this.players[(this.number - 1) % this.players.length].id;
     this.phase = 'words';
@@ -120,6 +121,7 @@ export class Match {
         lives, maximumLives: lives, powerUsed: false, secondChanceAt: null, secondChanceUsed: false, shield: false, safetyNet: effect === 'shield', points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
+    this.knownSetters = new Set(this.words.keys());
     this.words.clear();
     this.answer = this.shared ? wordAnswer(sharedAnswer) : null;
     this.revealed = new Map();
@@ -402,6 +404,31 @@ export class Match {
     return changed;
   }
 
+  canSignal(id, time = this.now()) {
+    if (this.report) return true;
+    if (this.phase !== 'play' || this.knownSetters.has(id)) return false;
+    const entry = this.entries.find(({ player }) => player.id === id);
+    return Boolean(entry) && entry.engine?.snapshot(time).outcome !== 'won';
+  }
+
+  predictionChoices(id, time) {
+    const entry = this.entries.find(({ player }) => player.id === id);
+    if (!entry || entry.forfeited || entry.secondChanceAt) return [];
+    const isEliminated = this.shared ? !entry.lives : ['lost', 'timeout'].includes(entry.engine.snapshot(time).outcome);
+    if (!isEliminated) return [];
+    const choices = this.entries.filter((item) => item.player.connected && !item.forfeited &&
+      (item.secondChanceAt || (this.shared ? item.lives > 0 : item.engine.snapshot(time).outcome === 'playing')))
+      .map(({ player }) => player.id);
+    return choices.length >= 2 ? choices : [];
+  }
+
+  predict(id, target, time = this.now()) {
+    this.tick(time);
+    requireAction(this.phase === 'play', 'Predictions are closed.');
+    requireAction(!this.predictions.has(id) && this.predictionChoices(id, time).includes(target), 'That prediction is unavailable.');
+    this.predictions.set(id, target);
+  }
+
   sharedTiles() {
     return [...this.answer.toUpperCase()].map((letter, index) =>
       !alphabet.test(letter) || this.revealed.has(letter) || this.precisionPositions.has(index) ? letter : null);
@@ -465,7 +492,9 @@ export class Match {
       ...base, deadline: this.wordDeadline, canSet: this.canSet(id) && !this.words.has(id),
       submitted: [...this.words.keys()],
     };
-    if (this.report) return { ...base, report: this.report,
+    if (this.report) return { ...base, report: this.report, signalsAllowed: true,
+      correctPredictions: [...this.predictions].filter(([, target]) => this.report.some(({ id: winnerId, rank: place }) =>
+        winnerId === target && place === 1)).map(([voter, target]) => ({ voter, target })),
       performance: this.phase === 'final' ? this.performance.get(id) : undefined,
       totals: rank([...this.total].map(([playerId, points]) => ({ id: playerId, points })), true) };
     const clue = entry?.clue ?? this.entries[0]?.clue;
@@ -481,7 +510,10 @@ export class Match {
       for (const miss of entry.misses) if (miss.startsWith('letter:')) letters[miss.slice(7)] = 'incorrect';
     }
     return {
-      ...base, clue, startedAt: this.startedAt, deadline: this.roundSeconds ? entry?.deadline ?? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
+      ...base, clue, startedAt: this.startedAt,
+      signalsAllowed: this.canSignal(id),
+      ...(this.predictions.has(id) ? { prediction: this.predictions.get(id) }
+        : spectator ? { predictionChoices: this.predictionChoices(id, this.now()) } : {}), deadline: this.roundSeconds ? entry?.deadline ?? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
       turnVersion: this.turnVersion, ...(secondChance ? { secondChance } : {}), tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
       precisionPositions: this.shared
         ? [...this.precisionPositions].filter((index) => !this.revealed.has(this.answer.toUpperCase()[index]))

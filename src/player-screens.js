@@ -20,6 +20,7 @@ export function openHelp(context) {
     <section><h2>Online 1V1</h2><p>Start or join a two-player room. Race on separate boards with a computer word, or submit a secret word for each other.</p></section>
     <section><h2>Independent race</h2><p>Up to six players solve the same secret independently. Finishers rank ahead of other players; points and speed break round ties.</p></section>
     <section><h2>Turn-based</h2><p>Take turns on one shared board. Each correct new letter earns 100 points. A turn lasts 15 seconds; missing it costs one life. Players with no lives spectate.</p></section>
+    <section><h2>Reactions and predictions</h2><p>Send a preset reaction or message in your room. If you already know the answer, wait until results. After elimination, pick a predicted winner when at least two competitors are still active. Predictions leave scores unchanged.</p></section>
     <section><h2>Shared-board race</h2><p>Everyone can guess at the same time. The first accepted reveal earns 100 points per new letter, and a full-word solve adds 300 points. Wrong guesses cost individual lives.</p></section>
   </div>`);
 }
