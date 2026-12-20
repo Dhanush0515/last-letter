@@ -4,13 +4,13 @@ import { answerKey, formatWord } from './word-format.js';
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
 
-export function createRound({ answer, lives, seconds, secondary = null, guessRule = 'classic' }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
-  const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
+export function createRound({ answer, lives, seconds, secondary = null, guessRule = 'classic', aliases = [] }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
+  let deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
   const positions = new Set();
   const solution = formatWord(answer).toUpperCase();
-  const solutionKey = answerKey(solution);
+  const solutionKeys = new Set([answerKey(solution), ...aliases.map(answerKey)]);
   let remainingLives = lives;
   let attempts = 0;
   let correct = 0;
@@ -18,6 +18,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
   let secondaryRevealed = false;
   let outcome = 'playing';
   let endedAt;
+  let finalWordTried = false;
 
   function finish(result, time = now()) {
     outcome = result;
@@ -36,7 +37,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     return [...new Set([...solution].filter((letter, index) => isLetter(letter) && !letters.has(letter) && !positions.has(index)))];
   }
 
-  function apply(action, value, time = now()) {
+  function apply(action, value, time = now(), protectLoss) {
     expire(time);
     if (outcome !== 'playing') return 'ended';
     let feedback;
@@ -48,7 +49,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
       letters.set(letter, hit ? 'correct' : 'incorrect');
       attempts++;
       if (hit) correct++;
-      else remainingLives--;
+      else if (!protectLoss?.()) remainingLives--;
       feedback = hit ? 'correct' : 'incorrect';
     } else if (action === 'word') {
       const word = answerKey(value);
@@ -56,12 +57,12 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
       if (words.has(word)) return 'repeat';
       words.add(word);
       attempts++;
-      if (word === solutionKey) {
+      if (solutionKeys.has(word)) {
         correct++;
         for (const letter of solution) if (isLetter(letter)) letters.set(letter, 'correct');
         feedback = 'correct';
       } else {
-        remainingLives--;
+        if (!protectLoss?.()) remainingLives--;
         const precisionCount = guessRule === 'precision' ? revealPositionMatches(solution, word, letters, positions) : 0;
         feedback = precisionCount ? { feedback: 'incorrect', precisionCount } : 'incorrect';
       }
@@ -103,5 +104,45 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     };
   }
 
-  return { apply, snapshot };
+  function tryFinalWord(value, time = now()) {
+    if (finalWordTried || outcome !== 'lost' || time >= deadline) return 'ended';
+    finalWordTried = true;
+    const solved = solutionKeys.has(answerKey(value));
+    attempts++;
+    if (solved) {
+      correct++;
+      for (const letter of solution) if (isLetter(letter)) letters.set(letter, 'correct');
+    }
+    finish(solved ? 'won' : 'lost', time);
+    return solved ? 'correct' : 'incorrect';
+  }
+
+  function revealFreeLetter(time = now(), chosen) {
+    expire(time);
+    if (outcome !== 'playing') return false;
+    const hidden = missingLetters();
+    if (!hidden.length) return false;
+    const letter = chosen ?? hidden[Math.floor(random() * hidden.length)];
+    if (!hidden.includes(letter)) return false;
+    letters.set(letter, 'hint');
+    if (!missingLetters().length) finish('won', time);
+    return letter;
+  }
+
+  function restoreLife(time = now()) {
+    expire(time);
+    if (outcome !== 'playing' || remainingLives >= lives) return false;
+    remainingLives++;
+    return true;
+  }
+
+  function extendTimer(seconds, time = now()) {
+    expire(time);
+    if (outcome !== 'playing' || !Number.isFinite(deadline)) return false;
+    deadline += seconds * 1000;
+    return true;
+  }
+
+  return { apply, snapshot, hasHiddenLetter: (letter) => missingLetters().includes(letter),
+    revealFreeLetter, restoreLife, extendTimer, tryFinalWord };
 }

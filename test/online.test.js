@@ -88,10 +88,12 @@ async function arcade(t, options = {}) {
     return players;
   }
 
-  async function setup(players, settings, { holdReading = false } = {}) {
+  async function setup(players, settings, { holdReading = false, loadouts } = {}) {
     const [host] = players;
     await host.ok('settings', { settings });
-    await Promise.all(players.map((player) => player.ok('ready', { ready: true })));
+    await Promise.all(players.map((player, index) => player.ok('ready', {
+      ready: true, ...(loadouts ? { loadout: loadouts[index] } : {}),
+    })));
     await host.until((state) => state.players.every(({ ready }) => ready));
     await host.ok('start');
     await Promise.all(players.map((player) => player.until(({ match }) => match?.phase === 'words' || match?.phase === 'reading')));
@@ -699,7 +701,7 @@ test('simultaneous shared precision guesses award only the first positional reve
 });
 
 
-for (const category of ['Cricket', 'IPL']) {
+for (const category of ['Cricket', 'IPL', 'Emoji Phrases']) {
   for (const mode of ['duel', 'independent', 'turn', 'shared']) {
     test([mode, category, 'uses the selected difficulty and private clues'].join(' '), async (t) => {
       const { room, setup, finishReading } = await arcade(t);
@@ -726,3 +728,375 @@ for (const category of ['Cricket', 'IPL']) {
     });
   }
 }
+
+test('shared rooms consume ten words without repetition and retain the cycle through rematch', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  const settings = { category: 'IPL', difficulty: 'Easy', rounds: 10 };
+  await setup(players, settings, { holdReading: true });
+  assert.equal(host.state.eligibleCount, 12);
+  const answers = new Set();
+  for (let index = 0; index < 12; index++) {
+    const reading = await guest.until(({ match }) => match.phase === 'reading');
+    const selected = [...dictionaryEntries.values()].find(({ riddle }) => riddle === reading.match.clue.riddle);
+    assert.equal(selected?.category, 'IPL');
+    assert.equal(selected?.difficulty, 'Easy');
+    assert(!answers.has(selected.answer), selected.answer);
+    answers.add(selected.answer);
+    await finishReading(players);
+    await host.ok('guess', { kind: 'word', value: selected.answer });
+    await host.until(({ match }) => match.phase === (index === 9 ? 'final' : 'results'));
+    if (index < 11) await host.ok(index === 9 ? 'rematch' : 'next');
+  }
+  assert.equal(answers.size, 12);
+});
+
+test('host filters validate locally supplied selections and select only eligible answers', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('independent');
+  const [host, guest] = players;
+  await host.reject('settings', { settings: { categories: ['IPL', 'IPL'] } }, /invalid/i);
+  await host.reject('settings', { settings: { categories: ['Unknown'] } }, /invalid/i);
+  await host.reject('settings', { settings: { difficulties: [] } }, /invalid/i);
+  await host.reject('settings', { settings: { categories: ['Cricket'], excludedCategories: ['Cricket'] } }, /invalid/i);
+  await setup(players, { categories: ['Cricket', 'IPL'], excludedCategories: ['Cricket'],
+    difficulties: ['Easy', 'Hard'] }, { holdReading: true });
+  assert.equal(host.state.eligibleCount, 24);
+  assert.deepEqual(guest.state.settings.difficulties, ['Easy', 'Hard']);
+  const entry = [...dictionaryEntries.values()].find(({ riddle }) => riddle === guest.state.match.clue.riddle);
+  assert.equal(entry?.category, 'IPL');
+  assert(['Easy', 'Hard'].includes(entry.difficulty));
+  await host.reject('settings', { settings: { categories: ['Cricket'] } }, /lobby/i);
+});
+
+test('optional online streak points come only from manual reveals and never refill an inventory', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  await setup(players, { source: 'players', streaks: true, rounds: 1 });
+  await host.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  const bonuses = [];
+  for (const value of ['L', 'T', 'T', 'A']) {
+    const result = await guest.ok('guess', { kind: 'letter', value });
+    bonuses.push(result.streakBonus ?? 0);
+  }
+  assert.deepEqual(bonuses, [0, 0, 0, 50]);
+  const seen = await guest.until(({ match }) => match.streak === 3);
+  assert.equal(seen.match.progress.find(({ id }) => id === guest.state.self).points, 350);
+  assert.equal(seen.match.powerUps, undefined);
+  await guest.ok('guess', { kind: 'word', value: 'Lantern' });
+  const final = await guest.until(({ match }) => match.phase === 'final');
+  const score = final.match.report.find(({ id }) => id === guest.state.self);
+  assert.equal(score.points, 950);
+  assert.equal(score.accuracy, 100);
+});
+
+test('power limits, approval, confirmation, and loadout visibility are server-authoritative', async (t) => {
+  const { room } = await arcade(t);
+  const [host, guest] = await room('turn');
+  for (const powerLimit of [0, 1, 2, 3]) {
+    await host.ok('settings', { settings: { powerLimit, powerTypes: powerLimit ? ['life', 'letter', 'shield'] : [] } });
+    await host.until(({ settings }) => settings.powerLimit === powerLimit);
+  }
+  await host.reject('settings', { settings: { powerLimit: 4 } }, /power-up/i);
+  await host.reject('settings', { settings: { seconds: 60, powerTypes: ['time'] } }, /incompatible/i);
+  await host.reject('settings', { settings: { powerTypes: ['life', 'life'] } }, /power-up/i);
+  await guest.reject('ready', { ready: true, loadout: ['life', 'life'] }, /loadout/i);
+  await guest.reject('ready', { ready: true, loadout: ['time'] }, /loadout/i);
+  await guest.reject('ready', { ready: true, loadout: null }, /loadout/i);
+  await host.ok('ready', { ready: true, loadout: ['shield', 'life'] });
+  await guest.ok('ready', { ready: true, loadout: ['letter'] });
+  assert.deepEqual(host.state.ownLoadout, ['shield', 'life']);
+  assert.deepEqual(guest.state.ownLoadout, ['letter']);
+  assert(host.state.players.every((player) => !Object.hasOwn(player, 'loadout')));
+  await host.ok('start');
+  await guest.until(({ match }) => match?.phase === 'reading');
+  assert.deepEqual(guest.state.match.powerUps.inventory.map(({ type }) => type), ['letter']);
+  assert.equal(guest.state.players.find(({ id }) => id === host.state.self).powersRemaining, 2);
+  assert.equal(guest.state.ownLoadout, undefined);
+  await guest.reject('ready', { ready: true, loadout: ['life'] }, /lobby/i);
+});
+
+test('personal powers carry across rounds and reconnects without replenishment', async (t) => {
+  const { room, setup, client, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [originalHost, guest] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', rounds: 3,
+    powerLimit: 3, powerTypes: ['life', 'letter', 'shield'] },
+  { loadouts: [['shield', 'letter'], ['life']], holdReading: true });
+  await originalHost.reject('power', { power: 'shield' }, /active round/i);
+  await finishReading(players);
+  await guest.reject('power', { power: 'life' }, /no effect/i);
+  await originalHost.ok('power', { power: 'shield' });
+  await originalHost.reject('power', { power: 'letter' }, /another power-up/i);
+  const firstMiss = await originalHost.ok('guess', { kind: 'letter', value: 'Q' });
+  assert.equal(firstMiss.protectedMiss, true);
+  const progress = (view, id) => view.match.progress.find((item) => item.id === id);
+  assert.equal(progress(originalHost.state, originalHost.state.self).lives, 6);
+  await guest.ok('guess', { kind: 'letter', value: 'Z' });
+  await guest.ok('power', { power: 'life' });
+  assert.equal(progress(guest.state, guest.state.self).lives, 6);
+  assert.equal(guest.state.match.hint, true);
+
+  originalHost.socket.disconnect();
+  await guest.until((view) => view.host === view.self);
+  const host = await client();
+  await host.ok('resume', { token: originalHost.token });
+  await host.until(({ match }) => match?.powerUps?.usedThisRound);
+  assert.deepEqual(host.state.match.powerUps.inventory.map(({ type, spent }) => [type, spent]),
+    [['shield', true], ['letter', false]]);
+  assert(!guest.state.match.powerUps.inventory.some(({ type }) => type === 'shield'));
+
+  async function solve() {
+    const riddle = host.state.match.clue.riddle;
+    const entry = [...dictionaryEntries.values()].find((word) => word.riddle === riddle);
+    await host.ok('guess', { kind: 'word', value: entry.answer });
+    await guest.until(({ match }) => match.phase === 'results' || match.phase === 'final');
+  }
+  await solve();
+  await guest.ok('next');
+  await finishReading([host, guest]);
+  assert.equal(host.state.match.powerUps.usedThisRound, false);
+  assert.equal(host.state.match.powerUps.inventory.find(({ type }) => type === 'shield').spent, true);
+  await host.ok('power', { power: 'letter' });
+  assert.equal(host.state.match.hint, true);
+  assert.deepEqual(host.state.match.progress.map(({ points }) => points), [0, 0]);
+  await solve();
+  await guest.ok('next');
+  await finishReading([host, guest]);
+  await host.reject('power', { power: 'shield' }, /unavailable/i);
+  await solve();
+  await guest.ok('rematch');
+  await guest.until(({ match }) => match === null);
+  assert.deepEqual(guest.state.ownLoadout, []);
+  assert(guest.state.players.every(({ ready }) => !ready));
+});
+
+test('time boost changes only its owner’s clock and shield protects an independent wrong guess', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', seconds: 30,
+    powerLimit: 1, powerTypes: ['time', 'shield'] }, { loadouts: [['time'], ['shield']] });
+  const original = guest.state.match.deadline;
+  await host.ok('power', { power: 'time' });
+  const extended = await host.until(({ match }) => match.deadline === original + 15_000);
+  assert.equal(extended.match.deadline, original + 15_000);
+  assert.equal(guest.state.match.deadline, original);
+  await guest.ok('power', { power: 'shield' });
+  const rejectedGuess = await guest.ok('guess', { kind: 'word', value: 'Wrong answer' });
+  assert.equal(rejectedGuess.protectedMiss, true);
+  const view = await guest.until(({ match }) => match.powerUps.shield === false);
+  assert.equal(view.match.progress.find(({ id }) => id === view.self).lives, 6);
+});
+
+test('Chaos applies each selected modifier once and keeps future rounds private', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  await host.reject('settings', { settings: { chaosLimit: 4 } }, /Chaos/i);
+  await host.reject('settings', { settings: { rounds: 1, chaosLimit: 3, chaosTypes: ['double', 'head-start'] } }, /Chaos/i);
+  await host.reject('settings', { settings: { chaosLimit: 2, chaosTypes: ['double', 'double'] } }, /Chaos/i);
+  await host.reject('settings', { settings: { chaosLimit: 1, chaosTypes: ['rush'] } }, /Chaos/i);
+  await host.reject('settings', { settings: { chaosLimit: 1, chaosTypes: ['lucky'] } }, /Chaos/i);
+  const selected = ['double', 'extra-life', 'head-start'];
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', rounds: 3, chaosLimit: 3, chaosTypes: selected },
+    { holdReading: true });
+  const seen = new Set();
+  for (let round = 1; round <= 3; round++) {
+    await guest.until(({ match }) => match?.number === round && match.phase === 'reading');
+    const initial = guest.state.match;
+    assert.equal(Object.hasOwn(initial, 'chaosSchedule'), false);
+    assert.equal(Object.hasOwn(initial, 'tiles'), false);
+    assert(!seen.has(initial.chaos.type));
+    seen.add(initial.chaos.type);
+    assert.deepEqual(initial.chaos, host.state.match.chaos);
+    await finishReading(players);
+    if (initial.chaos.type === 'extra-life') assert(guest.state.match.progress.every(({ lives }) => lives === 7));
+    if (initial.chaos.type === 'head-start') assert.equal(Object.values(guest.state.match.letters).filter((status) => status === 'hint').length, 1);
+    const answer = [...dictionaryEntries.values()].find(({ riddle }) => riddle === initial.clue.riddle).answer;
+    await guest.ok('guess', { kind: 'word', value: answer });
+    await host.until(({ match }) => match.report);
+    if (round < 3) await host.ok('next');
+  }
+  assert.deepEqual(seen, new Set(selected));
+});
+
+test('Safety Net is consumed before personal Shield and both protect one wrong guess only', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('independent');
+  const [host] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', powerLimit: 1, powerTypes: ['shield'],
+    chaosLimit: 1, chaosTypes: ['safety-net'], rounds: 1 }, { loadouts: [['shield'], []] });
+  await host.ok('power', { power: 'shield' });
+  assert.equal((await host.ok('guess', { kind: 'word', value: 'Wrong answer one' })).protectedMiss, true);
+  assert.equal(host.state.match.powerUps.shield, true);
+  assert.equal((await host.ok('guess', { kind: 'word', value: 'Wrong answer two' })).protectedMiss, true);
+  assert.equal(host.state.match.powerUps.shield, false);
+  assert.equal((await host.ok('guess', { kind: 'word', value: 'Wrong answer three' })).protectedMiss, undefined);
+  await host.until(({ match, self }) => match.progress.find(({ id }) => id === self).lives === 5);
+});
+
+test('Time Rush changes both initial timers while personal Time Boost changes only its owner', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { seconds: 60, rounds: 1, powerLimit: 1, powerTypes: ['time'],
+    chaosLimit: 1, chaosTypes: ['rush'] }, { loadouts: [['time'], []] });
+  assert.equal(host.state.match.deadline - host.state.match.startedAt, 45_000);
+  assert.equal(guest.state.match.deadline - guest.state.match.startedAt, 45_000);
+  await host.ok('power', { power: 'time' });
+  await host.until(({ match }) => match.deadline - match.startedAt === 60_000);
+  assert.equal(guest.state.match.deadline - guest.state.match.startedAt, 45_000);
+});
+
+test('Lucky Round gives both independent boards the same temporary reveal without adding inventory', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', rounds: 1, powerLimit: 1, powerTypes: ['letter'],
+    chaosLimit: 1, chaosTypes: ['lucky'] }, { loadouts: [['letter'], []] });
+  assert.deepEqual(host.state.match.chaos, { type: 'lucky', effect: 'letter' });
+  assert.deepEqual(host.state.match.tiles, guest.state.match.tiles);
+  assert.equal(Object.values(host.state.match.letters).filter((status) => status === 'hint').length, 1);
+  assert.deepEqual(guest.state.match.powerUps.inventory, []);
+  assert.equal(host.state.match.powerUps.usedThisRound, false);
+  await host.ok('power', { power: 'letter' });
+  await host.until(({ match }) => match.powerUps.inventory[0].spent);
+  assert.deepEqual(guest.state.match.powerUps.inventory, []);
+});
+
+test('Double Trouble doubles base points and adds manual streak bonuses once', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  await setup(players, { rounds: 1, source: 'players', streaks: true, chaosLimit: 1, chaosTypes: ['double'] });
+  await host.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  for (const value of ['L', 'A', 'T']) await guest.ok('guess', { kind: 'letter', value });
+  await guest.ok('guess', { kind: 'word', value: 'Lantern' });
+  const view = await guest.until(({ match }) => match.phase === 'final');
+  assert.equal(view.match.report.find(({ id }) => id === view.self).points, 1850);
+});
+
+test('independent Second Chance survives reconnect and a correct final guess scores at zero lives', async (t) => {
+  const { room, setup, client } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { rounds: 1, category: 'IPL', difficulty: 'Easy', lives: 4, secondChance: true,
+    seconds: 30, guessRule: 'precision', powerLimit: 1, powerTypes: ['shield'] }, { loadouts: [['shield'], []] });
+  const chosen = [...dictionaryEntries.values()].find(({ riddle }) => riddle === host.state.match.clue.riddle);
+  for (const value of ['XQQQ1', 'XQQQ2', 'XQQQ3', 'XQQQ4']) await host.ok('guess', { kind: 'word', value });
+  const initial = await host.until(({ match }) => Boolean(match.secondChance));
+  assert.equal(initial.match.canGuess, false);
+  assert.equal(initial.match.hint, false);
+  const resumed = await client();
+  await resumed.ok('resume', { token: host.token });
+  await resumed.until(({ match }) => match?.secondChance?.deadline === initial.match.secondChance.deadline);
+  await resumed.reject('guess', { kind: 'letter', value: 'A' }, /full-word/i);
+  await resumed.reject('guess', { kind: 'hint', value: 'letter' }, /full-word/i);
+  await resumed.reject('power', { power: 'shield' }, /power-up/i);
+  assert.equal((await resumed.ok('guess', { kind: 'word', value: chosen.answer })).feedback, 'correct');
+  await guest.ok('guess', { kind: 'word', value: chosen.answer });
+  const end = await resumed.until(({ match }) => match.phase === 'final');
+  const own = end.match.report.find(({ id }) => id === end.self);
+  assert.equal(own.remainingLives, 0);
+  assert.equal(own.outcome, 'won');
+  assert.equal(own.points, independentScore(own, { lives: 4, seconds: 30 }));
+});
+
+test('shared Second Chance is private to the eligible player and never grants Precision positions on a miss', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared', 3);
+  const [host, guest, other] = players;
+  await setup(players, { source: 'players', rounds: 1, lives: 4, secondChance: true, guessRule: 'precision' });
+  await host.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  for (const value of ['Q', 'X', 'Z', 'J']) await guest.ok('guess', { kind: 'letter', value });
+  await guest.until(({ match }) => match.secondChance);
+  assert.equal(other.state.match.secondChance, undefined);
+  const attempt = await guest.ok('guess', { kind: 'word', value: 'Landers' });
+  assert.equal(attempt.feedback, 'incorrect');
+  assert.equal(attempt.precisionCount, undefined);
+  await guest.until(({ match }) => match.spectator);
+  assert(guest.state.match.tiles.every((tile) => tile === null));
+  await guest.reject('guess', { kind: 'word', value: 'Lantern' }, /spectating/i);
+});
+
+test('turn-based Second Chance cannot extend the turn deadline and expiry passes the turn', async (t) => {
+  const { room, setup, finishReading, advance } = await arcade(t);
+  const players = await room('turn', 3);
+  const [setter, first, second] = players;
+  await setup(players, { source: 'players', rounds: 1, lives: 4, secondChance: true, seconds: 90 });
+  await setter.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  for (const [value, response] of [['Q', 'L'], ['X', 'A'], ['Z', 'N']]) {
+    await first.until(({ match }) => match.canGuess);
+    await first.ok('guess', { kind: 'letter', value });
+    await second.until(({ match }) => match.canGuess);
+    await second.ok('guess', { kind: 'letter', value: response });
+  }
+  const turn = await first.until(({ match }) => match.canGuess);
+  advance(13_000);
+  await first.ok('guess', { kind: 'letter', value: 'J' });
+  const chance = await first.until(({ match }) => match.secondChance);
+  assert.equal(chance.match.secondChance.deadline, turn.match.turnDeadline);
+  await second.reject('guess', { kind: 'word', value: 'Lantern' }, /turn/i);
+  advance(2000);
+  await second.until(({ match }) => match.canGuess);
+  await first.until(({ match }) => match.spectator);
+});
+
+test('preset messages are scoped to a room, rate limited across reconnect, and muted for setters', async (t) => {
+  const { room, setup, finishReading, client, advance } = await arcade(t);
+  const players = await room('shared');
+  const [setter, guest] = players;
+  const [outsider] = await room('shared');
+  const foreign = [];
+  outsider.socket.on('room:signal', (event) => foreign.push(event));
+  await setup(players, { source: 'players', rounds: 1 });
+  await setter.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  await setter.reject('signal', { kind: 'reaction', value: 'laugh' }, /unavailable/i);
+  await guest.reject('signal', { kind: 'quick', value: 'secret' }, /preset/i);
+  const broadcast = once(setter.socket, 'room:signal', { signal: AbortSignal.timeout(1000) });
+  await guest.ok('signal', { kind: 'reaction', value: 'laugh' });
+  const [event] = await broadcast;
+  assert.deepEqual(event, { id: guest.state.self, kind: 'reaction', value: 'laugh',
+    matchId: guest.state.match.matchId, roundId: guest.state.match.roundId });
+  await guest.ok('signal', { kind: 'quick', value: 'nice' });
+  await guest.ok('signal', { kind: 'reaction', value: 'applause' });
+  const resumed = await client();
+  await resumed.ok('resume', { token: guest.token });
+  await resumed.until(({ match }) => match?.signalsAllowed);
+  await resumed.reject('signal', { kind: 'quick', value: 'gg' }, /too many/i);
+  advance(6000);
+  await resumed.ok('signal', { kind: 'quick', value: 'gg' });
+  assert.deepEqual(foreign, []);
+});
+
+test('only eliminated spectators can lock a prediction with meaningful choices', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared', 4);
+  const [setter, observer, winner, rival] = players;
+  await setup(players, { source: 'players', rounds: 1, lives: 4 });
+  await setter.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  await setter.reject('predict', { target: winner.state.self }, /unavailable/i);
+  await rival.reject('predict', { target: winner.state.self }, /unavailable/i);
+  for (const value of ['Q', 'X', 'Z', 'J']) await observer.ok('guess', { kind: 'letter', value });
+  const eligible = await observer.until(({ match }) => match.predictionChoices?.length === 2);
+  assert.deepEqual(eligible.match.predictionChoices, [winner.state.self, rival.state.self]);
+  await observer.ok('signal', { kind: 'quick', value: 'cooked' });
+  await observer.ok('predict', { target: winner.state.self });
+  await observer.until(({ match }) => match.prediction === winner.state.self);
+  assert.equal(rival.state.match.prediction, undefined);
+  await observer.reject('predict', { target: rival.state.self }, /unavailable/i);
+  await winner.ok('guess', { kind: 'word', value: 'Lantern' });
+  const end = await observer.until(({ match }) => match.phase === 'final');
+  assert.deepEqual(end.match.correctPredictions, [{ voter: observer.state.self, target: winner.state.self }]);
+  assert.equal(end.match.report.find(({ id }) => id === observer.state.self).points, 0);
+  await observer.reject('predict', { target: winner.state.self }, /closed/i);
+});

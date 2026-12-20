@@ -1,17 +1,16 @@
+import { clueView } from './clue-view.js';
 import { writtenClues } from './dictionary/riddles.js';
 import { answerKey } from './word-format.js';
-import { DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from './words.js';
+import { CANONICAL_ANSWERS, DIFFICULTIES } from './words.js';
 
 export const dictionaryEntries = new Map();
-for (const [category, levels] of Object.entries(WORD_PACKS)) {
-  if (category === MIXED_CATEGORY) continue;
-  for (const [index, words] of levels.entries()) {
-    for (const answer of words) {
-      const key = answerKey(answer);
-      const [riddle, secondary] = Object.hasOwn(writtenClues, key) ? writtenClues[key] : [];
-      dictionaryEntries.set(key, { answer, category, difficulty: DIFFICULTIES[index], riddle, secondary });
-    }
-  }
+for (const [key, { answer, category, categories, level, aliases }] of CANONICAL_ANSWERS) {
+  const [riddle, secondary] = Object.hasOwn(writtenClues, key) ? writtenClues[key] : [];
+  dictionaryEntries.set(key, { answer, category, categories, difficulty: DIFFICULTIES[level], aliases, riddle, secondary });
+}
+
+export function builtInAliases(answer) {
+  return dictionaryEntries.get(answerKey(answer))?.aliases ?? [];
 }
 
 export function secondaryClue(answer) {
@@ -20,10 +19,5 @@ export function secondaryClue(answer) {
 
 export function clueFor(answer, category, mode, custom) {
   const entry = custom ?? dictionaryEntries.get(answerKey(answer));
-  const riddle = entry?.riddle ?? null;
-  return {
-    category: mode === 'riddle' && riddle ? null : entry?.category ?? category,
-    riddle: mode === 'category' ? null : riddle,
-    ...(mode !== 'category' && !riddle ? { missingRiddle: true } : {}),
-  };
+  return clueView(entry, category, mode);
 }

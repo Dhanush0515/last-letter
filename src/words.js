@@ -1,6 +1,21 @@
+import { storyVariety } from './dictionary/story-variety.js';
+import { familiarVariety } from './dictionary/familiar-variety.js';
+import { creatorsVariety } from './dictionary/creators-variety.js';
+import { popVariety } from './dictionary/pop-variety.js';
+import { indiaVariety } from './dictionary/india-variety.js';
+import { variety } from './dictionary/variety.js';
+import { culture } from './dictionary/culture.js';
+import { memes } from './dictionary/memes.js';
+import { internet } from './dictionary/internet.js';
+import { general } from './dictionary/general.js';
+import { popular } from './dictionary/popular.js';
+import { interests } from './dictionary/interests.js';
 import { original } from './dictionary/original.js';
 import { topics } from './dictionary/topics.js';
+import { india } from './dictionary/india.js';
+import { additionalMemberships, spellingAliases } from './dictionary/memberships.js';
 import { cricket } from './dictionary/cricket.js';
+import { difficultyAdjustments } from './dictionary/difficulty-adjustments.js';
 import { english } from './dictionary/english.js';
 import { answerKey, formatWord, wordAnswer } from './word-format.js';
 
@@ -26,19 +41,85 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const [category, levels] of Object.entries(cricket)) {
-  named[category] = levels.map((level) => level.split('|').map((answer) => {
-    const word = formatWord(answer);
-    const key = answerKey(word);
-    if (seen.has(key)) throw new Error(`Duplicate dictionary answer: ${word}`);
-    seen.add(key);
-    return word;
-  }));
+for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety]) {
+  for (const [category, levels] of Object.entries(source)) {
+    const pool = named[category] ??= DIFFICULTIES.map(() => []);
+    for (const [index, level] of levels.entries()) {
+      for (const answer of level.split('|')) {
+        const word = formatWord(answer);
+        const key = answerKey(word);
+        if (seen.has(key)) throw new Error(`Duplicate dictionary answer: ${word}`);
+        seen.add(key);
+        pool[index].push(word);
+      }
+    }
+  }
+}
+
+for (const [category, levels] of Object.entries(difficultyAdjustments)) {
+  const targets = new Map();
+  for (const [difficulty, answers] of Object.entries(levels)) {
+    const index = DIFFICULTIES.indexOf(difficulty);
+    for (const answer of answers.split('|')) {
+      const key = answerKey(answer);
+      if (index === -1 || targets.has(key)) throw new Error(`Invalid difficulty adjustment: ${answer}`);
+      targets.set(key, index);
+    }
+  }
+  const adjusted = DIFFICULTIES.map(() => []);
+  for (const [index, words] of named[category].entries()) {
+    for (const word of words) {
+      const key = answerKey(word);
+      adjusted[targets.get(key) ?? index].push(word);
+      targets.delete(key);
+    }
+  }
+  if (targets.size) throw new Error(`Missing answers for difficulty adjustment in ${category}`);
+  named[category] = adjusted;
+}
+
+export const CANONICAL_ANSWERS = new Map();
+for (const [category, levels] of Object.entries(named)) {
+  for (const [level, words] of levels.entries()) {
+    for (const answer of words) {
+      const key = answerKey(answer);
+      CANONICAL_ANSWERS.set(key, { answer, category, level, categories: [category], aliases: [] });
+    }
+  }
+}
+
+for (const [category, answers] of Object.entries(additionalMemberships)) {
+  const levels = named[category] ??= DIFFICULTIES.map(() => []);
+  for (const answer of answers) {
+    const entry = CANONICAL_ANSWERS.get(answerKey(answer));
+    if (!entry || entry.categories.includes(category)) throw new Error(`Invalid category membership: ${answer} / ${category}`);
+    entry.categories.push(category);
+    levels[entry.level].push(entry.answer);
+  }
+}
+
+const aliasKeys = new Map();
+for (const [canonical, aliases] of Object.entries(spellingAliases)) {
+  const key = answerKey(canonical);
+  const entry = CANONICAL_ANSWERS.get(key);
+  if (!entry) throw new Error(`Unknown answer for spelling alias: ${canonical}`);
+  for (const alias of aliases) {
+    const aliasKey = answerKey(alias);
+    if (aliasKey.length < 2 || alias.length > 60 || !/^[A-Za-z0-9 .,'!?&:;()\-]+$/.test(alias) ||
+        CANONICAL_ANSWERS.has(aliasKey) || aliasKeys.has(aliasKey)) throw new Error(`Invalid or duplicate spelling alias: ${alias}`);
+    aliasKeys.set(aliasKey, key);
+    entry.aliases.push(alias);
+  }
+}
+
+export function canonicalAnswerKey(answer) {
+  const key = answerKey(answer);
+  return aliasKeys.get(key) ?? key;
 }
 
 export const WORD_PACKS = {
   ...named,
-  [MIXED_CATEGORY]: DIFFICULTIES.map((_, index) => Object.values(named).flatMap((levels) => levels[index])),
+  [MIXED_CATEGORY]: DIFFICULTIES.map((_, index) => [...new Set(Object.values(named).flatMap((levels) => levels[index]))]),
 };
 export const CATEGORIES = Object.keys(WORD_PACKS);
 

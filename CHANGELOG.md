@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.0-dev.0 — The Party & Performance Update (in development)
+
+- Added an ordered online keyboard queue and pending-key feedback. Gameplay updates retain active controls and full-word input.
+- Added non-repeating answer rotation, browser-local Solo history and reset, room-level history across rematches, and eligible pool counts and warnings.
+- Added searchable category selection, exclusions, and multiple difficulties with a Mixed shortcut in Solo and the online lobby.
+- Added optional correct-letter streak scoring in Solo and online modes.
+- Added private pre-match power-up loadouts with single-use inventory, one activation per round, and fresh selections on rematch.
+- Added six optional Chaos modifiers scheduled privately on distinct rounds and announced during reading.
+- Added editable Casual, Competitive, and Hardcore presets and an optional one-guess Second Chance.
+- Added room-scoped preset reactions and quick messages, plus optional winner predictions for eligible eliminated players.
+- Added 112 fully clued regional answers across seven India-focused categories, with overlapping category memberships and validated spelling aliases.
+- Added 96 complete pairs for Football, Automobiles & Motorsport, and Computers & Programming.
+- Added 100 complete pairs in Marvel & DC, Brands & Logos, Pokemon, Everyday Objects, and Mythical Creatures.
+- Added 100 complete pairs in Music & Artists, Professions, Countries & Capitals, Celebrities, and Technology & Gadgets.
+- Added 100 complete pairs for Gen Z Slang, Social Media, YouTubers & Streamers, Gaming Characters, and Popular TV & Netflix Shows.
+- Added 100 pairs to Indian History, Indian Cinema, Marvel & DC, Mythical Creatures, and Gaming Characters.
+- Added 100 pairs to Pokemon, Brands & Logos, Nostalgia & Childhood, Technology & Gadgets, and Things Everyone Knows.
+- Added 100 pairs to YouTubers & Streamers, Indian Content Creators, Kannada Memes & Slang, Indian Memes, and Cricket Memes & Nicknames.
+- Added another 100 pairs for Music & Artists, Gen Z Slang, Social Media, Gaming Slang, and Nostalgia & Childhood.
+- Added 100 complete pairs to Indian Cuisine, Indian Geography, Indian Culture & Festivals, Karnataka Special, and Kannada Cinema, with more shared memberships and accepted spellings.
+- Added another 100 pairs to Fast Food & Snacks, Everyday Objects, Emoji Phrases, Professions, and Countries & Capitals, with 85 of those answers in Easy or Medium.
+- Added 100 complete pairs for Indian Content Creators, Fast Food & Snacks, Things Everyone Knows, Emoji Phrases, and Nostalgia & Childhood. All 35 planned new categories are selectable.
+- Added 100 complete pairs for Gaming Slang, Superheroes & Villains, Indian Memes, Kannada Memes & Slang, and Cricket Memes & Nicknames.
+- Rebalanced 424 existing difficulty assignments and clarified selected clues while retaining the complete catalog.
+
 ## 1.1.0-dev.0 — The Riddle Update (in development)
 
 - Added optional Precision Guessing in Solo, 1v1, and all three Party modes. Incorrect equal-length guesses reveal exact positions without scoring or using the paid hint. Classic remains the default.

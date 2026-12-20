@@ -80,7 +80,7 @@ export const twentiethBatch = {
   GALLOWS: ['Old court records name an upright wooden structure when describing how its gravest sentences were carried out.', 'A frame historically used for execution by hanging.'],
   GAUGE: ['A dial on the tank can tell an operator how much pressure is inside without opening it.', 'A measuring instrument, or a standard size such as the distance between railway rails.'],
   GLEAMING: ['The freshly polished metal throws one bright spot of sunlight straight back at you.', 'Shining brightly or reflecting a clear light.'],
-  GROCERY: ['A store selling things for the pantry receives a different name from the shop that sells pans to put them in.', 'A store selling food and household provisions, or an item ordinarily sold there.'],
+  GROCERY: ['Pick up milk, eggs, and bread here before you go home to cook.', 'A store selling food and household provisions, or an item ordinarily sold there.'],
   HEATER: ['After the main furnace gives out, this box gives the person sitting nearest the corner a warm place to read.', 'An appliance for warming a room, liquid, or other material.'],
   HONEYSUCKLE: ['A visitor smells sweet flowers before noticing their tubes winding over the fence.', 'A climbing or shrubby plant in the genus Lonicera, often bearing pairs of fragrant tubular flowers.'],
   HUMMING: ['A person carries the tune without opening their lips, while a running appliance can make a much steadier version.', 'Making a low continuous sound, or singing a tune with the mouth closed.'],

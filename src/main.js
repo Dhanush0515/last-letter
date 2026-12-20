@@ -1,7 +1,8 @@
 import { GUESS_RULES, precisionFeedback } from './precision.js';
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
+import { gameLetter } from './keyboard-input.js';
 import { DEFAULT_CLUE_SETTINGS } from './clue-options.js';
-import { localId, readStored, SESSION_KEY } from './browser-storage.js';
+import { localId, readJSON, readStored, writeStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openPrivacy, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
 import { independentScore } from './scoring.js';
@@ -11,25 +12,33 @@ import { applyDisplay, preferences, updatePreferences } from './preferences.js';
 import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
-import { answerKey, wordAnswer } from './word-format.js';
+import { wordAnswer } from './word-format.js';
 import { openPacks } from './pack-screen.js';
-import { escapeHtml, getPacks, packEntries, packOptions } from './packs.js';
+import { escapeHtml, getPacks, packOptions } from './packs.js';
 import './style.css';
-import { ALPHABET, createRound } from './round.js';
-import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
+import { createRound } from './round.js';
+import { CATEGORIES } from './words.js';
+import { buildWordPool, poolDescription } from './word-pool.js';
+import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
+import { normalizeWordFilters } from './word-filters.js';
+import { createWordHistory, drawWord, savedWordHistory, WORD_HISTORY_KEY } from './word-history.js';
+import { createStreak, updateStreak } from './streaks.js';
 import { drawArcade, react } from './art.js';
 
 const app = document.querySelector('#app');
 document.querySelector('.version').textContent = `V${version}`;
 applyDisplay();
-const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, ...DEFAULT_CLUE_SETTINGS, guessRule: preferences().guessRule };
+const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, streaks: false, ...DEFAULT_CLUE_SETTINGS, guessRule: preferences().guessRule };
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
 let soloId;
 let soloCustom;
 let clock;
-let previous;
+let soloAnswer;
+let soloDifficulty;
+let soloStreak;
+let soloStartRequest;
 let board;
 let reading = false;
 const now = () => performance.now();
@@ -112,49 +121,63 @@ function configure() {
       <h1 class="screen-title" tabindex="-1">SOLO SETUP</h1>
       <form id="setup">
         <div class="settings">
-          <label>Category<select name="category">${options(CATEGORIES, settings.category)}</select></label>
-          <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
+          ${wordFilterControls(settings)}
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
           <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
+          <label>Streak scoring<select name="streaks">${options([false, true], settings.streaks, (enabled) => enabled ? 'On' : 'Off')}</select></label>
           ${clueSettings(settings)}
           <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
           <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
         </div>
+        <p id="solo-pool-count" role="status"></p>
         <button class="primary" type="submit">START ROUND <span aria-hidden="true">▶</span></button>
       </form>
     </section>`);
+  const form = app.querySelector('#setup');
+  bindFilterControls(form);
+  const updatePoolCount = () => {
+    const choices = new FormData(form);
+    const pack = getPacks().find(({ id }) => id === choices.get('pack'));
+    const pool = buildWordPool(selectedWordFilters(form),
+      pack && { ...pack, mix: choices.has('mix') });
+    form.querySelector('#solo-pool-count').textContent = poolDescription(pool.words.length, 1, pool.customFallback);
+    form.querySelector('[type=submit]').disabled = !pool.words.length;
+  };
+  form.addEventListener('change', updatePoolCount);
+  updatePoolCount();
 }
 
 async function start() {
   const screen = app.firstElementChild;
-  let clueLibrary;
+  const pack = getPacks().find(({ id }) => id === settings.pack);
+  const pool = buildWordPool(settings, pack && { ...pack, mix: settings.mix });
+  const history = createWordHistory(readJSON(WORD_HISTORY_KEY));
+  const entry = drawWord(pool.words, history, pool.filter);
+  if (!entry) return;
+  const request = soloStartRequest = {};
+  const submittedSettings = { ...settings };
+  let clues;
   try {
-    clueLibrary = await import('./clues.js');
+    const { soloClues } = await import('./solo-clues.js');
+    clues = await soloClues(entry, submittedSettings, submittedSettings.clueMode);
   } catch {
-    if (screen?.isConnected) {
-      const error = document.createElement('p');
+    if (screen?.isConnected && request === soloStartRequest) {
+      const error = screen.querySelector('[data-clue-load-error]') ?? document.createElement('p');
+      error.dataset.clueLoadError = '';
       error.setAttribute('role', 'alert');
-      error.textContent = 'The solo clue library could not load. Try starting again.';
-      screen.append(error);
+      error.textContent = 'This round could not load. Try starting again.';
+      if (!error.isConnected) screen.append(error);
     }
     return;
   }
-  if (!screen?.isConnected) return;
-  const { clueFor, secondaryClue } = clueLibrary;
-  const pack = getPacks().find(({ id }) => id === settings.pack);
-  const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
-  const customWords = packEntries(pack, settings.difficulty);
-  const pool = !customWords.length ? builtIn : settings.mix
-    ? [...new Map([...builtIn, ...customWords].map((word) => [answerKey(wordAnswer(word)), word])).values()]
-    : customWords;
-  const entry = pickFrom(pool, previous);
-  previous = wordAnswer(entry);
+  if (!screen?.isConnected || request !== soloStartRequest) return;
+  writeStored(WORD_HISTORY_KEY, JSON.stringify(savedWordHistory(history)));
+  soloAnswer = wordAnswer(entry);
   soloId = localId();
-  const custom = typeof entry === 'string' ? undefined : entry;
-  soloCustom = Boolean(custom);
-  const clue = clueFor(previous, custom?.category ?? settings.category, settings.clueMode, custom);
-  const secondary = custom ? custom.secondary : secondaryClue(previous);
+  soloCustom = typeof entry !== 'string';
+  soloDifficulty = clues.difficulty ?? settings.difficulty;
+  const { clue, secondary, aliases } = clues;
   const startedAt = now() + settings.readingSeconds * 1000;
   show(`<section class="panel">
     <button class="text-button" data-action="menu">← Main menu</button>
@@ -165,22 +188,23 @@ async function start() {
   const countdown = app.querySelector('[data-reading-clock]');
   const tick = () => {
     const remaining = startedAt - now();
-    if (remaining <= 0) beginSolo(clue, secondary, startedAt);
+    if (remaining <= 0) beginSolo(clue, secondary, startedAt, aliases);
     else updateReadingClock(countdown, remaining);
   };
   clock = setInterval(tick, 100);
   tick();
 }
 
-function beginSolo(clue, secondary, startedAt) {
+function beginSolo(clue, secondary, startedAt, aliases) {
+  soloStreak = settings.streaks ? createStreak() : null;
   playSound('start');
-  round = createRound({ ...settings, answer: previous, secondary }, { now, startedAt });
+  round = createRound({ ...settings, answer: soloAnswer, secondary, aliases }, { now, startedAt });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>
       <h1 class="screen-title" tabindex="-1">SOLO ROUND</h1>
       <div class="hud">
-        <span>${settings.difficulty.toUpperCase()}</span>
+        <span>${soloDifficulty.toUpperCase()}</span>
         <span id="lives"></span><span id="timer"></span>
       </div>
       ${clueDisplay(clue)}
@@ -242,7 +266,7 @@ const feedbackText = {
   unavailable: 'Hint unavailable.',
 };
 
-function renderRound(feedback, precisionCount) {
+function renderRound(feedback, precisionCount, streakBonus) {
   const state = round.snapshot();
   if (state.outcome !== 'playing') {
     results(state);
@@ -261,8 +285,9 @@ function renderRound(feedback, precisionCount) {
     return `<span class="tile ${status}">${escapeHtml(tile)}</span>`;
   }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
   if (feedback) {
-    board.feedback.textContent = precisionCount ? precisionFeedback(precisionCount) : feedbackText[feedback];
-    board.feedback.dataset.feedback = feedback;
+    board.feedback.textContent = streakBonus ? `${soloStreak.length} correct in a row · +${streakBonus} points!`
+      : precisionCount ? precisionFeedback(precisionCount) : feedbackText[feedback];
+    board.feedback.dataset.feedback = streakBonus ? 'streak' : feedback;
   }
   board.hint.disabled = !state.hintAvailable;
   board.extraHint.disabled = !state.hintAvailable || !board.hasSecondary;
@@ -279,9 +304,9 @@ function renderRound(feedback, precisionCount) {
 function results(state) {
   const win = state.outcome === 'won';
   playSound(win ? 'victory' : 'defeat');
-  const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings),
+  const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings) + (soloStreak?.points ?? 0),
     fastest: win ? state.elapsed : null, attempts: state.attempts, correct: state.correct,
-    difficulty: settings.difficulty, lives: state.remainingLives, custom: soloCustom });
+    difficulty: soloDifficulty, lives: state.remainingLives, custom: soloCustom });
   show(`
     <section class="panel results">
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
@@ -293,6 +318,7 @@ function results(state) {
         <div><dt>TIME</dt><dd>${state.elapsed.toFixed(1)}s</dd></div>
         <div><dt>ACCURACY</dt><dd>${state.accuracy === null ? '—' : `${state.accuracy}%`}</dd></div>
         <div><dt>LIVES LEFT</dt><dd>${state.remainingLives} / ${settings.lives}</dd></div>
+        ${soloStreak?.points ? `<div><dt>STREAK BONUS</dt><dd>+${soloStreak.points}</dd></div>` : ''}
       </dl>
       <button class="primary" data-action="replay">PLAY AGAIN <span aria-hidden="true">▶</span></button>
       <button class="text-button" data-action="menu">← Main menu</button>
@@ -305,10 +331,13 @@ function results(state) {
 
 function guess(action, value) {
   if (!board) return;
+  const reveals = Boolean(soloStreak) && action === 'letter' && round.hasHiddenLetter(value);
   const result = round.apply(action, value);
   const { feedback, precisionCount } = typeof result === 'string' ? { feedback: result } : result;
-  if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(feedback)) playSound(feedback === 'extra-clue' ? 'hint' : feedback);
-  renderRound(feedback, precisionCount);
+  const streakBonus = updateStreak(soloStreak, feedback, reveals);
+  if (streakBonus) playSound('streak');
+  else if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(feedback)) playSound(feedback === 'extra-clue' ? 'hint' : feedback);
+  renderRound(feedback, precisionCount, streakBonus);
 }
 
 app.addEventListener('click', (event) => {
@@ -333,11 +362,13 @@ app.addEventListener('submit', (event) => {
   event.preventDefault();
   const data = new FormData(event.target);
   if (event.target.id === 'setup') {
+    const filters = normalizeWordFilters(settings, selectedWordFilters(event.target));
+    if (!filters) return;
     Object.assign(settings, {
-      category: data.get('category'),
+      ...filters,
       pack: data.get('pack'),
       mix: data.has('mix'),
-      difficulty: data.get('difficulty'),
+      streaks: data.get('streaks') === 'true',
       lives: Number(data.get('lives')),
       seconds: Number(data.get('seconds')),
       readingSeconds: Number(data.get('readingSeconds')),
@@ -352,10 +383,10 @@ app.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (!board || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-    event.target.closest('input, textarea, select, [contenteditable]') || event.key.length !== 1) return;
-  const letter = event.key.toUpperCase();
-  if (ALPHABET.includes(letter)) guess('letter', letter);
+  const letter = board && gameLetter(event);
+  if (!letter) return;
+  event.preventDefault();
+  guess('letter', letter);
 });
 
 const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';

@@ -1,6 +1,19 @@
+import { storyVariety } from '../src/dictionary/story-variety.js';
+import { familiarVariety } from '../src/dictionary/familiar-variety.js';
+import { creatorsVariety } from '../src/dictionary/creators-variety.js';
+import { popVariety } from '../src/dictionary/pop-variety.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { indiaVariety } from '../src/dictionary/india-variety.js';
+import { variety } from '../src/dictionary/variety.js';
 import { cricket } from '../src/dictionary/cricket.js';
+import { culture } from '../src/dictionary/culture.js';
+import { memes } from '../src/dictionary/memes.js';
+import { internet } from '../src/dictionary/internet.js';
+import { general } from '../src/dictionary/general.js';
+import { popular } from '../src/dictionary/popular.js';
+import { interests } from '../src/dictionary/interests.js';
+import { india } from '../src/dictionary/india.js';
 import { english } from '../src/dictionary/english.js';
 import { original } from '../src/dictionary/original.js';
 import { topics } from '../src/dictionary/topics.js';
@@ -10,9 +23,10 @@ import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/wor
 
 test('every source answer is unique, ASCII-playable and solvable through letter guesses', () => {
   const marked = new Set();
-  const sources = [original, topics, { 'General English': english }, cricket];
+  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety];
   for (const source of sources) {
     if (source === cricket) assert.equal(marked.size, 2102);
+    if (source === india) assert.equal(marked.size, 2198);
     for (const [category, levels] of Object.entries(source)) {
       assert(CATEGORIES.includes(category));
       assert.equal(levels.length, DIFFICULTIES.length);
@@ -39,6 +53,17 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
       }
     }
   }
-  assert.equal(marked.size, 2198);
+  assert.equal(marked.size, 3506);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
+});
+
+test('difficulty adjustments keep familiar clues accessible and specialized entries challenging', () => {
+  const tiers = (category, key) => WORD_PACKS[category].findIndex((words) => words.includes(key));
+  assert.equal(tiers('General English', 'Toothbrush'), 0);
+  assert.equal(tiers('General English', 'Wallet'), 0);
+  assert.equal(tiers('General English', 'Antigen'), 2);
+  assert.equal(tiers('General English', 'Polybutene'), 3);
+  assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
+  assert.equal(tiers('Movies', 'Jurassic Park'), 0);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1131, 1057, 739, 579]);
 });

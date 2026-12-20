@@ -3,7 +3,7 @@ import { dictionaryEntries } from '../src/clues.js';
 import { writtenClues } from '../src/dictionary/riddles.js';
 import { containsAnswer } from '../src/word-entries.js';
 import { answerKey } from '../src/word-format.js';
-import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY } from '../src/words.js';
+import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/words.js';
 
 export function auditClues(entries, authored) {
   const errors = [];
@@ -17,7 +17,7 @@ export function auditClues(entries, authored) {
     if (!Array.isArray(pair) || pair.length !== 2) errors.push(`${key}: expected exactly two clues`);
   }
   for (const [key, entry] of entries) {
-    const { answer, category, difficulty, riddle, secondary } = entry;
+    const { answer, category, difficulty, riddle, secondary, aliases = [] } = entry;
     const normalized = answerKey(answer);
     if (key !== normalized || answers.has(normalized)) errors.push(`${answer}: invalid or duplicate normalized answer`);
     answers.add(normalized);
@@ -35,7 +35,7 @@ export function auditClues(entries, authored) {
         errors.push(`${answer}: malformed ${label}`);
         continue;
       }
-      if (containsAnswer(text, answer)) errors.push(`${answer}: answer appears in ${label}`);
+      if (containsAnswer(text, answer) || aliases.some((alias) => containsAnswer(text, alias))) errors.push(`${answer}: answer appears in ${label}`);
       if (/\b(?:todo|placeholder|coming soon|letter counts?|begins with the letter|ends with the letter|spelling pattern|fill this in)\b/i.test(text)) {
         errors.push(`${answer}: placeholder or spelling-based ${label}`);
       }
@@ -52,9 +52,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const result = auditClues(dictionaryEntries, writtenClues);
   console.log(`${result.total} answers; ${result.primary} primary riddles; ${result.secondary} extra clues.`);
   console.log(`Missing: ${result.missingPrimary.length} primary; ${result.missingSecondary.length} extra.`);
+  if (process.argv.includes('--categories')) {
+    console.table(CATEGORIES.map((category) => ({
+      category,
+      ...Object.fromEntries(DIFFICULTIES.map((difficulty, index) => [difficulty, WORD_PACKS[category][index].length])),
+      total: WORD_PACKS[category].flat().length,
+    })));
+  }
   if (process.argv.includes('--list-missing')) console.log(result.missingPrimary.join('\n'));
   for (const error of result.errors) console.error(error);
-  if (result.errors.length || (process.argv.includes('--require-complete') && (result.missingPrimary.length || result.missingSecondary.length))) {
+  const strict = process.argv.includes('--strict') || process.argv.includes('--require-complete');
+  if (result.errors.length || (strict && (result.missingPrimary.length || result.missingSecondary.length))) {
     process.exitCode = 1;
   }
 }

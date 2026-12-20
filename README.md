@@ -1,8 +1,8 @@
 # Last Letter
 
-Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 15 themed categories contain 2,198 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 50 themed categories contain 3,506 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Riddle Update is in development (`1.1.0-dev.0`). All 2,102 original answers and all 96 expansion answers have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Party & Performance Update is in development (`1.2.0-dev.0`). All 3,506 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -20,13 +20,13 @@ Stop the developer server before running `npm start` on the same port. Both comm
 
 ## Controls and solo play
 
-Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
+Choose categories, difficulties, a word pack, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
-You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
+You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings. Solo draws from unused eligible answers and remembers them in this browser until the pool cycles. Use **Reset solo word history** in Settings to clear the draw history.
 
 ## Categories
 
-Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, Famous Characters, Cricket, or IPL. Each category supports Easy, Medium, Hard, and Nightmare. Cricket and IPL each have 48 answers, with 12 per difficulty. Cricket covers the rules, grounds, players, and traditions of the wider sport. IPL focuses on franchises, players, awards, auction rules, and moments from Indian Premier League seasons. Mixed Categories uses the selected difficulty across the entire built-in dictionary and shows each answer’s actual category when the clue settings allow it.
+Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, Famous Characters, Cricket, or IPL. Each category supports Easy, Medium, Hard, and Nightmare. Cricket and IPL each have 48 answers, with 12 per difficulty. Cricket covers the rules, grounds, players, and traditions of the wider sport. IPL focuses on franchises, players, awards, auction rules, and moments from Indian Premier League seasons. The regional group includes Indian Cinema, Kannada Cinema, Indian Cuisine, Indian Geography, Indian History, Indian Culture & Festivals, and Karnataka Special. Special interests include Football, Automobiles & Motorsport, Computers & Programming, Brands & Logos, and Everyday Objects. The fiction group includes Marvel & DC, Pokemon, and Mythical Creatures. Other packs cover Music & Artists, Professions, Countries & Capitals, Celebrities, and Technology & Gadgets. The internet group includes Gen Z Slang, Social Media, YouTubers & Streamers, Gaming Characters, and Popular TV & Netflix Shows. Other new packs cover Gaming Slang, Superheroes & Villains, Indian Memes, Kannada Memes & Slang, and Cricket Memes & Nicknames. The remaining groups cover Indian Content Creators, Fast Food & Snacks, Things Everyone Knows, Emoji Phrases, and Nostalgia & Childhood. An answer can belong to more than one category and counts once in a combined pool. When available, common spelling aliases work as full-word guesses while the canonical title stays on the board.
 
 ## Full-word guessing
 
@@ -45,7 +45,49 @@ Choose a guest name and pixel avatar. Create a room or join using an invitation 
 
 In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hosts can disable hints. Each eligible player may spend one life on an available extra clue or a letter reveal. In shared modes, revealed letters are visible to everyone and award no points. A purchased extra clue stays private to its buyer and remains visible to them on reconnect. The server reveals answers in the round results only. Online rounds with the timer off have a 15-minute safety deadline.
 
+## Word rotation
+
+Solo and online setup support searchable category groups, Select all, Clear all, and explicit exclusions. Choose one or more difficulties, or use Mixed to select all four. Setup shows how many distinct answers are eligible. Custom pack mixing applies the category filters to the built-in portion and the difficulty filters to both portions. Computer-selected rounds draw without replacement from that pool, then reshuffle on exhaustion. The next cycle avoids using the last answer immediately when the pool has alternatives. Overlapping filters prioritize answers the player or room has yet to see. The host sees a warning when the pool is smaller than the number of rounds.
+
+Solo history is stored in this browser profile. Online history is held by the server for the lifetime of the room, including rematches, reconnects, and host migration. A server restart or room expiry clears online history.
+
+## Reactions and predictions
+
+Online players can send preset emoji reactions and quick messages within their room. A room member can send three in six seconds. Players who submitted the answer or already solved their individual board wait until results to send again. Reaction sounds and motion have independent controls in Settings.
+
+An eliminated player can predict the winner when at least two active competitors remain. Each spectator gets one private prediction per round. Results show correct picks, including a pick for a tied winner. Predictions never change competitive scores.
+
+## Presets and Second Chance
+
+Casual, Competitive, and Hardcore fill in the host’s lobby settings. Edit any field before saving. Custom uses the current settings as entered. Casual enables optional perks including a three-slot loadout, while Competitive and Hardcore default to power-ups and Chaos off.
+
+Second Chance offers one full-word attempt after an accepted incorrect guess costs the player their last life. It lasts up to eight seconds and ends by the existing round deadline. A turn-based attempt also ends by the current turn deadline. Missing a whole turn offers no extra decision time. The final attempt uses zero lives for scoring and grants no partial reveals. Letter guesses, hints, and power-ups are unavailable during it.
+
+## Personal power-ups
+
+Online hosts can allow up to three single-use power-ups per player and choose which types are offered. Each player confirms their own loadout before the match. Unused powers carry into later rounds, and each player can activate at most one per round. A rematch with power-ups returns to loadout selection. Other players receive remaining counts only.
+
+- **Extra Life** restores one missing life up to the round’s starting total.
+- **Time Boost** adds 15 seconds to the activating player’s timer in timed 1v1 or Independent Race. Shared boards and untimed matches leave it unavailable.
+- **Free Letter** reveals one letter’s occurrences without awarding points or spending a paid hint.
+- **Shield** prevents one life loss from an accepted wrong guess. It expires when the round ends and still counts as spent.
+
+## Chaos modifiers
+
+Hosts can schedule up to three distinct modifiers, independently of personal power-ups. The server assigns each one to a different round and announces it during the reading phase. Each selected modifier occurs once in a normally completed match.
+
+- **Extra Life** adds one to every player’s starting and maximum lives, up to ten. Personal Extra Life can restore a missing life within that round’s cap.
+- **Time Rush** cuts the timer by 25%, with a 30-second minimum. A personal Time Boost can add 15 seconds once to a compatible individual board.
+- **Safety Net** protects each player from one wrong guess. When a personal Shield is also active, Safety Net is used first.
+- **Head Start** reveals one letter. Free Letter later draws from letters with at least one hidden occurrence.
+- **Double Trouble** doubles base round points and adds any earned streak bonuses once.
+- **Lucky Round** applies one compatible host-approved effect equally to all players without changing inventory. It requires an enabled power-up pool with at least one compatible effect.
+
+Head Start and a Lucky Round that can reveal a letter require eligible answers with at least two distinct letters.
+
 ## Scoring
+
+Streak scoring is optional in Solo and online host settings. Consecutive manual letters that reveal at least one position award 50, 100, and 150 bonus points at 3, 5, and 7 guesses. Each threshold pays once per player per round. An accepted incorrect guess resets the active streak. Repeats, full-word solves, hints, and other automatic reveals never increase it.
 
 | Independent round component | Points |
 | --- | ---: |
@@ -77,7 +119,7 @@ If a production release fails, pause automatic deploys. In the Render service's 
 
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).
 
-The dictionary combines curated themed lists and selected Princeton WordNet headwords. Difficulty considers familiarity, spelling patterns, and uncommon letters. See the [WordNet license](public/licenses/WORDNET.txt).
+The dictionary combines curated themed lists and selected Princeton WordNet headwords. The development catalog favors familiar answers in Easy and Medium, and reserves more specialized subjects for Hard and Nightmare. It currently has 816 Easy, 822 Medium, 649 Hard, and 519 Nightmare answers. See the [WordNet license](public/licenses/WORDNET.txt).
 
 ## Custom word packs
 
@@ -97,7 +139,7 @@ Player Records tracks finished solo rounds and online matches, including wins, l
 
 Every solo and online round begins with a reading phase. Set it to 5–10 seconds in solo setup or host match settings. The default is 8 seconds. Choose **Category + Riddle**, **Category Only**, or **Riddle Only**. Mixed Categories shows the actual category when categories are enabled. Custom entries use their own category or the pack name. Entries without a written riddle show their category and offer no extra clue.
 
-Guessing and hints become available when the countdown ends. Online players share a start time, including after reconnecting. During play, hover over the stars with a mouse, tap the control on a touch screen, or focus it and press Enter or Space to revisit the same riddle. Moving the mouse away or pressing Escape conceals it. Revisits are unlimited and cost no lives, points, or hints. The gameplay timer continues to run. Run `npm run audit:clues -- --require-complete` before releasing v1.1.
+Guessing and hints become available when the countdown ends. Online players share a start time, including after reconnecting. During play, hover over the stars with a mouse, tap the control on a touch screen, or focus it and press Enter or Space to revisit the same riddle. Moving the mouse away or pressing Escape conceals it. Revisits are unlimited and cost no lives, points, or hints. The gameplay timer continues to run. Run `npm run audit:clues -- --strict --categories` to require complete clue coverage and show per-difficulty category sizes.
 
 ## Privacy and data retention
 

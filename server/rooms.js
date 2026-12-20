@@ -4,7 +4,13 @@ import { addressBudgets, clientAddress, windowBudget } from './limits.js';
 import { validCharacter } from '../src/characters.js';
 import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
-import { CATEGORIES, DIFFICULTIES } from '../src/words.js';
+import { createWordHistory } from '../src/word-history.js';
+import { buildWordPool } from '../src/word-pool.js';
+import { normalizeWordFilters } from '../src/word-filters.js';
+import { requiresHeadStartWords, supportsHeadStart } from './chaos.js';
+import { signalLabel } from '../src/room-signals.js';
+import { CHAOS_MODIFIERS, OPTION_LIMITS, POWER_UPS, chaosRestriction, powerRestriction, validOptions } from '../src/party-options.js';
+import { CATEGORIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
 import { ActionError, GRACE, Match, requireAction } from './match.js';
 
@@ -15,20 +21,30 @@ const UNJOINED_IDLE = 120_000;
 const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
-const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'categories', 'excludedCategories', 'difficulties', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule', 'streaks', 'powerLimit', 'powerTypes', 'chaosLimit', 'chaosTypes', 'secondChance']);
 const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
-  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic' };
+  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic', streaks: false, powerLimit: 0, powerTypes: [], chaosLimit: 0, chaosTypes: [], secondChance: false };
 
 function settingsFrom(current, input) {
-  const { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule } = { ...current, ...input };
-  requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && CATEGORIES.includes(category) && DIFFICULTIES.includes(difficulty)
+  const { mode, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, chaosLimit, secondChance } = { ...current, ...input };
+  const filters = normalizeWordFilters(current, input);
+  const powerTypes = Object.hasOwn(input, 'powerTypes') ? input.powerTypes : powerLimit ? current.powerTypes : [];
+  const chaosTypes = Object.hasOwn(input, 'chaosTypes') ? input.chaosTypes : chaosLimit ? current.chaosTypes : [];
+  requireAction(OPTION_LIMITS.includes(powerLimit) &&
+    validOptions(powerTypes, Object.keys(POWER_UPS).filter((type) => !powerRestriction(type, { mode, seconds })), powerLimit ? 4 : 0),
+    'Invalid or incompatible power-up settings.');
+  const chaosOptions = { mode, seconds, lives, powerLimit, powerTypes };
+  requireAction(OPTION_LIMITS.includes(chaosLimit) &&
+    validOptions(chaosTypes, Object.keys(CHAOS_MODIFIERS).filter((type) => !chaosRestriction(type, chaosOptions)),
+      Math.min(chaosLimit, rounds)), 'Invalid or incompatible Chaos modifiers.');
+  requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && filters
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
     && ['computer', 'players'].includes(source) && typeof hints === 'boolean'
     && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode)
-    && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule), 'Invalid room settings.');
-  return { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule };
+    && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule) && typeof streaks === 'boolean' && typeof secondChance === 'boolean', 'Invalid room settings.');
+  return { mode, ...filters, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, powerTypes, chaosLimit, chaosTypes, secondChance };
 }
 
 export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
@@ -39,7 +55,10 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
 
   function publish(room) {
     room.dirty = false;
-    const players = room.players.map(({ id, name, avatar, character, connected, ready }) => ({ id, name, avatar, character, connected, ready }));
+    const players = room.players.map(({ id, name, avatar, character, connected, ready }) => ({
+      id, name, avatar, character, connected, ready,
+      ...(room.settings.powerLimit && room.match ? { powersRemaining: room.match.remainingPowers(id) } : {}),
+    }));
     for (const player of room.players) {
       if (!player.connected) continue;
       if (player.socket.conn.writeBuffer.length >= 64) {
@@ -48,6 +67,8 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
       }
       const view = {
         code: room.code, lobbyId: room.lobbyId, self: player.id, host: room.host, settings: room.settings, players,
+        ...(room.settings.powerLimit && !room.match ? { ownLoadout: player.loadout ?? [] } : {}),
+        eligibleCount: room.pool.words.length, customFallback: room.pool.customFallback,
         customPack: room.customPack ? { name: room.customPack.name, count: room.customPack.words.length, mix: room.customPack.mix } : null,
         match: room.match ? { ...room.match.view(player.id), matchId: room.matchId } : null,
         serverTime: now(),
@@ -105,7 +126,6 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
       room.host = host;
     }
     if (room.match?.tick(time)) room.dirty = true;
-    if (room.match?.previous) room.previous = room.match.previous;
   }
 
   function attach(socket, player) {
@@ -118,11 +138,12 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
   }
 
   function start(room) {
+    requireAction(room.pool.words.length > 0, 'Choose filters with eligible answers.');
     const maximum = room.settings.mode === 'duel' ? 2 : 6;
     requireAction(room.players.length >= 2 && room.players.length <= maximum, 'Set the correct player count for this mode.');
     requireAction(room.players.every((player) => player.connected && player.ready), 'All players must be connected and ready.');
     room.matchId = randomUUID();
-    room.match = new Match(room.settings, room.players, now, room.customPack, room.previous);
+    room.match = new Match(room.settings, room.players, now, room.pool, room.history);
   }
 
   function lobby(room) {
@@ -130,7 +151,10 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
     room.lobbyId = randomUUID();
     for (const player of [...room.players]) {
       if (!player.connected) remove(room, player);
-      else player.ready = false;
+      else {
+        player.ready = false;
+        player.loadout = [];
+      }
     }
   }
 
@@ -154,7 +178,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
         if (['create', 'join', 'resume'].includes(action) && !addressLimits.take(address, action, time)) {
           return ack({ ok: false, error: 'Too many room requests. Try again in a minute.' });
         }
-        if (action === 'guess' && !guesses.take(time)) return ack({ ok: false, error: 'Guessing too quickly. Try again shortly.' });
+        if ((action === 'guess' || action === 'power') && !guesses.take(time)) return ack({ ok: false, error: 'Guessing too quickly. Try again shortly.' });
         let player = socket.data.player;
         let room = player?.room;
         if (room && !room.actions.take(time)) return ack({ ok: false, error: 'The room is busy. Try again shortly.' });
@@ -186,7 +210,8 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             do {
               code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
             } while (rooms.has(code));
-            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time, actions: windowBudget(180, 10_000) };
+            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time,
+              pool: buildWordPool(settings), history: createWordHistory(), actions: windowBudget(180, 10_000) };
             rooms.set(code, room);
           } else {
             requireAction(typeof input.code === 'string' && /^[a-z]{6}$/i.test(input.code), 'Enter a six-letter room code.');
@@ -196,7 +221,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             requireAction(!room.closed && !room.match && room.players.length < (room.settings.mode === 'duel' ? 2 : 6), JOIN_DENIED);
           }
           requireAction(!room.players.some((member) => guestKey(member.name) === guestKey(name)), 'That guest name is already in this room.');
-          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false };
+          player = { id: randomUUID(), token: randomUUID(), name, avatar: input.avatar, character, room, ready: false, signals: windowBudget(3, 6000) };
           room.players.push(player);
           room.host ??= player.id;
           sessions.set(player.token, player);
@@ -209,6 +234,9 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
           const current = match && input.matchId === room.matchId && input.roundId === match.roundId;
           let feedback;
           let precisionCount;
+          let streakBonus;
+          let protectedMiss;
+          let finalAttempt;
           switch (action) {
             case 'leave':
               if (!match) remove(room, player);
@@ -240,15 +268,28 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
                     customPack = { name: pool.name, words: pool.words, mix: input.customPack.mix };
                   }
                 }
+                const pool = buildWordPool(settings, customPack);
+                requireAction(!requiresHeadStartWords(settings) || pool.words.every(supportsHeadStart),
+                  'Head Start requires every eligible answer to use at least two different letters.');
                 if (JSON.stringify([room.settings, room.customPack]) !== JSON.stringify([settings, customPack])) {
                   room.customPack = customPack;
                   room.settings = settings;
-                  for (const member of room.players) member.ready = false;
+                  room.pool = pool;
+                  for (const member of room.players) {
+                    member.ready = false;
+                    member.loadout = (member.loadout ?? []).filter((type) => settings.powerTypes.includes(type))
+                      .slice(0, settings.powerLimit);
+                  }
                 }
               }
               break;
             case 'ready':
               requireAction(!match && typeof input.ready === 'boolean', 'Ready is only available in the lobby.');
+              if (input.ready) {
+                const selected = Object.hasOwn(input, 'loadout') ? input.loadout : [];
+                requireAction(validOptions(selected, room.settings.powerTypes, room.settings.powerLimit), 'Invalid power-up loadout.');
+                player.loadout = [...selected];
+              }
               player.ready = input.ready;
               break;
             case 'character':
@@ -275,8 +316,27 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               {
                 const result = match.guess(player.id, input, time);
                 if (typeof result === 'string') feedback = result;
-                else ({ feedback, precisionCount } = result);
+                else ({ feedback, precisionCount, streakBonus, protectedMiss, finalAttempt } = result);
               }
+              break;
+            case 'signal':
+              requireAction(current && match.canSignal(player.id, time), 'Reactions are unavailable while you know the answer.');
+              requireAction(typeof input.value === 'string' && input.value.length <= 10 && signalLabel(input.kind, input.value), 'Choose a preset reaction or message.');
+              if (!player.signals.take(time)) return ack({ ok: false, error: 'Too many reactions. Try again shortly.' });
+              for (const member of room.players) {
+                if (member.connected && member.socket.conn.writeBuffer.length < 64) member.socket.emit('room:signal', {
+                  id: player.id, kind: input.kind, value: input.value, matchId: room.matchId, roundId: match.roundId,
+                });
+              }
+              break;
+            case 'predict':
+              requireAction(current, 'That round is closed.');
+              match.predict(player.id, input.target, time);
+              break;
+            case 'power':
+              requireAction(current, 'That round is closed.');
+              match.activatePower(player.id, input, time);
+              feedback = 'power-used';
               break;
             case 'next':
               requireAction(host && current && match.phase === 'results', 'Only the host can advance.');
@@ -284,7 +344,8 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               break;
             case 'rematch':
               requireAction(host && current && match.phase === 'final', 'Only the host can restart a completed match.');
-              start(room);
+              if (room.settings.powerLimit) lobby(room);
+              else start(room);
               break;
             case 'lobby':
               requireAction(host && current && match.phase === 'final', 'Only the host can return everyone to the lobby.');
@@ -293,8 +354,8 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             default:
               throw new ActionError('Unknown action.');
           }
-          if (!['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
-          ack({ ok: true, feedback, precisionCount });
+          if (action !== 'signal' && !['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
+          ack({ ok: true, feedback, precisionCount, streakBonus, protectedMiss, finalAttempt });
         }
         room.touched = time;
         maintain(room);
