@@ -1,6 +1,7 @@
 import { original } from './dictionary/original.js';
 import { topics } from './dictionary/topics.js';
 import { cricket } from './dictionary/cricket.js';
+import { difficultyAdjustments } from './dictionary/difficulty-adjustments.js';
 import { english } from './dictionary/english.js';
 import { answerKey, formatWord, wordAnswer } from './word-format.js';
 
@@ -34,6 +35,28 @@ for (const [category, levels] of Object.entries(cricket)) {
     seen.add(key);
     return word;
   }));
+}
+
+for (const [category, levels] of Object.entries(difficultyAdjustments)) {
+  const targets = new Map();
+  for (const [difficulty, answers] of Object.entries(levels)) {
+    const index = DIFFICULTIES.indexOf(difficulty);
+    for (const answer of answers.split('|')) {
+      const key = answerKey(answer);
+      if (index === -1 || targets.has(key)) throw new Error(`Invalid difficulty adjustment: ${answer}`);
+      targets.set(key, index);
+    }
+  }
+  const adjusted = DIFFICULTIES.map(() => []);
+  for (const [index, words] of named[category].entries()) {
+    for (const word of words) {
+      const key = answerKey(word);
+      adjusted[targets.get(key) ?? index].push(word);
+      targets.delete(key);
+    }
+  }
+  if (targets.size) throw new Error(`Missing answers for difficulty adjustment in ${category}`);
+  named[category] = adjusted;
 }
 
 export const WORD_PACKS = {

@@ -83,7 +83,7 @@ If a production release fails, pause automatic deploys. In the Render service's 
 
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).
 
-The dictionary combines curated themed lists and selected Princeton WordNet headwords. Difficulty considers familiarity, spelling patterns, and uncommon letters. See the [WordNet license](public/licenses/WORDNET.txt).
+The dictionary combines curated themed lists and selected Princeton WordNet headwords. The development catalog favors familiar answers in Easy and Medium, and reserves more specialized subjects for Hard and Nightmare. It currently has 664 Easy, 670 Medium, 497 Hard, and 367 Nightmare answers. See the [WordNet license](public/licenses/WORDNET.txt).
 
 ## Custom word packs
 

@@ -36,7 +36,7 @@ export const eleventhBatch = {
   WINDSHIELD: ['You can see the storm a few feet ahead while the raindrops end their run somewhere short of your face.', 'The front window of a vehicle, called a windscreen in British English.'],
   SLAB: ['A builder can travel a short distance across an entire piece of me without finding an edge to step down from.', 'A broad, flat, thick piece of material such as concrete, stone, or wood.'],
   FOREFINGER: ['Put a hand on the page and I can follow the line, just one place away from the thumb.', 'The digit often extended to point is also called the index digit.'],
-  WALLET: ['Coins may go into a different pocket, but I keep notes and cards flat enough to travel unnoticed.', 'A small folding holder for currency, identification, or payment cards.'],
+  WALLET: ['I fold your cash and cards into a packet small enough to fit in a pocket.', 'A small folding holder for currency, identification, or payment cards.'],
   HANDWRITING: ['Two pupils can use the same alphabet, yet a teacher sometimes knows whose page it is before reading the words.', 'A person’s distinctive way of forming letters manually with a pen or pencil.'],
   IMPINGING: ['A beam strikes a mirror, and a new obligation pushes into time you had set aside for something else.', 'This participle means striking against a surface or encroaching on something, as on a right.'],
   COMMANDMENT: ['An ancient instruction carved in stone asks to be obeyed long after the voice that delivered it has gone quiet.', 'An authoritative injunction, especially one regarded as a religious or moral law.'],

@@ -42,3 +42,14 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
   assert.equal(marked.size, 2198);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
 });
+
+test('difficulty adjustments keep familiar clues accessible and specialized entries challenging', () => {
+  const tiers = (category, key) => WORD_PACKS[category].findIndex((words) => words.includes(key));
+  assert.equal(tiers('General English', 'Toothbrush'), 0);
+  assert.equal(tiers('General English', 'Wallet'), 0);
+  assert.equal(tiers('General English', 'Antigen'), 2);
+  assert.equal(tiers('General English', 'Polybutene'), 3);
+  assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
+  assert.equal(tiers('Movies', 'Jurassic Park'), 0);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [664, 670, 497, 367]);
+});

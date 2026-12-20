@@ -10,7 +10,7 @@ export const twelfthBatch = {
   PROTEST: ['People who think a decision was made without them can make it harder to ignore them by returning together to the same square.', 'A public action or statement expressing opposition or objection.'],
   WOOD: ['The rings I kept under bark can tell a carpenter how a board will look and a scientist how the years went.', 'The hard tissue from the stems and branches of trees, commonly used for construction or fuel.'],
   GARAGE: ['A car can have its own room here. Some people make their living by inviting cars into a different one to be repaired.', 'A building or compartment for parking vehicles, or a business that services them.'],
-  ANTIGEN: ['An immune cell or an antibody can recognize a distinctive piece of an unfamiliar surface, even before anyone feels ill.', 'A substance or molecular structure that is specifically recognized by immune receptors or antibodies.'],
+  ANTIGEN: ['An immune cell looks for a molecular badge that helps it tell one target from another.', 'A substance or molecular structure that is specifically recognized by immune receptors or antibodies.'],
   BLUE: ['A painter sees my color in a clear noon sky. A friend can hear my other sense in someone’s voice.', 'A color between green and violet in the visible spectrum, also used figuratively for sadness.'],
   MARBLE: ['I can roll across a playground or stand unmoving in a gallery, depending on which sort the sculptor used.', 'The noun can mean a small toy sphere or the metamorphic rock formed from limestone.'],
   ROOT: ['A storm puts my work to the test, while the rest of the plant makes its argument in plain view above ground.', 'A plant organ that usually anchors it and absorbs water and dissolved minerals.'],

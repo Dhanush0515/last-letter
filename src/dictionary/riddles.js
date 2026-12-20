@@ -56,7 +56,7 @@ const firstBatch = {
   // Movies
   JAWS: ['The beach sells a summer holiday. A fin just offshore keeps changing the brochure.', 'A police chief, a marine biologist, and a shark hunter set out from Amity Island.'],
   TOYSTORY: ['The bedroom goes still when its owner comes in; a cowboy and a space ranger have a lot to say when he leaves.', 'Woody worries that Andy’s new Buzz Lightyear figure will take his place.'],
-  JURASSICPARK: ['The fences were designed for the attractions. An outage rewrites which species is visiting.', 'Scientists recover prehistoric DNA from insects trapped in amber.'],
+  JURASSICPARK: ['An island tour goes wrong when a blackout lets extinct predators through their fences.', 'Scientists recover prehistoric DNA from insects trapped in amber.'],
   BACKTOTHEFUTURE: ['A teenager tries to undo a family scheduling mistake in a car that needs a very specific speed.', 'Marty McFly meets his teenage parents in 1955 after a trip in Doc Brown’s DeLorean.'],
   INTERSTELLAR: ['One father’s short trip makes his daughter wait a lifetime.', 'Cooper crosses a wormhole looking for habitable planets as crops fail on Earth.'],
   WHIPLASH: ['The drummer bleeds trying to earn a compliment that never comes at his tempo.', 'Andrew joins Fletcher’s jazz ensemble at a demanding conservatory.'],

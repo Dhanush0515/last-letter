@@ -1,7 +1,7 @@
 export const twentyFirstBatch = {
   // General English: Nightmare
   RAISING: ['One effort brings a roof beam higher; another brings the next generation to adulthood.', 'Lifting something, bringing up children, or gathering money for a purpose.'],
-  SWIMSUIT: ['This garment is the one a person keeps on when everyone else’s clothes are folded beside the pool.', 'Close-fitting or loose clothing designed for swimming, such as a one-piece or trunks.'],
+  SWIMSUIT: ['I am the outfit you keep on when you jump into the pool.', 'Close-fitting or loose clothing designed for swimming, such as a one-piece or trunks.'],
   UNDERWEAR: ['The first things out of a dresser can be the last pieces of clothing anyone else sees.', 'Garments worn next to the skin beneath outer clothing.'],
   FLYER: ['A notice delivered by hand tries to make news of a local event travel farther than the people who printed it.', 'A small printed handbill, or a person traveling or operating an aircraft.'],
   PUSH: ['Your hands stay behind the stalled car while the direction you want it to move is ahead of you.', 'To exert force against something in order to move it away.'],
@@ -27,7 +27,7 @@ export const twentyFirstBatch = {
   SHIRTSLEEVE: ['A person rolls this up before leaning over the sink, changing what covers the arm without taking anything off.', 'The part of a shirt covering the arm.'],
   SPECIFICATION: ['An order for a bolt becomes useful to the supplier when it includes the threads, material, and exact dimensions.', 'A detailed description of the requirements or characteristics of a product or procedure.'],
   SUBCONTINENT: ['A mountain barrier helps set apart a large region that still shares the landmass on the far side.', 'A major geographic subdivision of a continent, most commonly applied to the Indian region of Asia.'],
-  TOOTHBRUSH: ['Mine is a small forest of bristles that reaches around things you usually only notice when they hurt.', 'A handheld or powered tool used to clean teeth and gums.'],
+  TOOTHBRUSH: ['I start the morning with a stripe of paste and finish it with minty bristles.', 'A handheld or powered tool used to clean teeth and gums.'],
   UNIFICATION: ['Several states keep their records of past independence even after accepting one central government.', 'Combining separate parts into one whole, as when distinct states form a single country.'],
   JADE: ['A carver prizes a green stone whose tough structure allows thin curves to survive the work.', 'An ornamental gem material that can be either jadeite or nephrite.'],
   ALPHA: ['A software team can offer this version for early testing before its main public trial.', 'The first Greek letter, also used for a preliminary stage before beta.'],
