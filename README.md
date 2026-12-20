@@ -1,8 +1,8 @@
 # Last Letter
 
-Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 50 themed categories contain 2,906 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 50 themed categories contain 3,006 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Party & Performance Update is in development (`1.2.0-dev.0`). All 2,906 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Party & Performance Update is in development (`1.2.0-dev.0`). All 3,006 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -139,7 +139,7 @@ Player Records tracks finished solo rounds and online matches, including wins, l
 
 Every solo and online round begins with a reading phase. Set it to 5–10 seconds in solo setup or host match settings. The default is 8 seconds. Choose **Category + Riddle**, **Category Only**, or **Riddle Only**. Mixed Categories shows the actual category when categories are enabled. Custom entries use their own category or the pack name. Entries without a written riddle show their category and offer no extra clue.
 
-Guessing and hints become available when the countdown ends. Online players share a start time, including after reconnecting. During play, hover over the stars with a mouse, tap the control on a touch screen, or focus it and press Enter or Space to revisit the same riddle. Moving the mouse away or pressing Escape conceals it. Revisits are unlimited and cost no lives, points, or hints. The gameplay timer continues to run. Run `npm run audit:clues -- --require-complete` before releasing v1.1.
+Guessing and hints become available when the countdown ends. Online players share a start time, including after reconnecting. During play, hover over the stars with a mouse, tap the control on a touch screen, or focus it and press Enter or Space to revisit the same riddle. Moving the mouse away or pressing Escape conceals it. Revisits are unlimited and cost no lives, points, or hints. The gameplay timer continues to run. Run `npm run audit:clues -- --strict --categories` to require complete clue coverage and show per-difficulty category sizes.
 
 ## Privacy and data retention
 

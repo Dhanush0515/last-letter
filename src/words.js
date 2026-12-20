@@ -1,3 +1,4 @@
+import { variety } from './dictionary/variety.js';
 import { culture } from './dictionary/culture.js';
 import { memes } from './dictionary/memes.js';
 import { internet } from './dictionary/internet.js';
@@ -35,14 +36,19 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const [category, levels] of Object.entries({ ...cricket, ...india, ...interests, ...popular, ...general, ...internet, ...memes, ...culture })) {
-  named[category] = levels.map((level) => level.split('|').map((answer) => {
-    const word = formatWord(answer);
-    const key = answerKey(word);
-    if (seen.has(key)) throw new Error(`Duplicate dictionary answer: ${word}`);
-    seen.add(key);
-    return word;
-  }));
+for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety]) {
+  for (const [category, levels] of Object.entries(source)) {
+    const pool = named[category] ??= DIFFICULTIES.map(() => []);
+    for (const [index, level] of levels.entries()) {
+      for (const answer of level.split('|')) {
+        const word = formatWord(answer);
+        const key = answerKey(word);
+        if (seen.has(key)) throw new Error(`Duplicate dictionary answer: ${word}`);
+        seen.add(key);
+        pool[index].push(word);
+      }
+    }
+  }
 }
 
 for (const [category, levels] of Object.entries(difficultyAdjustments)) {

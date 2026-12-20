@@ -701,7 +701,7 @@ test('simultaneous shared precision guesses award only the first positional reve
 });
 
 
-for (const category of ['Cricket', 'IPL']) {
+for (const category of ['Cricket', 'IPL', 'Emoji Phrases']) {
   for (const mode of ['duel', 'independent', 'turn', 'shared']) {
     test([mode, category, 'uses the selected difficulty and private clues'].join(' '), async (t) => {
       const { room, setup, finishReading } = await arcade(t);
