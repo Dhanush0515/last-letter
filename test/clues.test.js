@@ -46,3 +46,11 @@ test('touch toggles freely, mouse exit conceals, and keyboard can close the same
   assert.equal(control.text['aria-hidden'], 'true');
   assert.equal(control.getAttribute('aria-describedby'), undefined);
 });
+
+test('a clue uses the selected membership and respects exclusions for overlapping answers', () => {
+  const category = { category: 'Mixed Categories', categories: ['Indian Cinema', 'Kannada Cinema'],
+    excludedCategories: ['Indian Cinema'] };
+  const clue = clueFor('Kantara', category, 'both');
+  assert.equal(clue.category, 'Kannada Cinema');
+  assert(clue.riddle.includes('forest officer'));
+});

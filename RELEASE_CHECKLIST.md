@@ -10,9 +10,9 @@
 
 ## Full update
 
-- [ ] Add editable presets and optional streak scoring.
-- [ ] Implement single-use personal loadouts and independently scheduled Chaos modifiers.
-- [ ] Implement second chance, preset reactions and messages, and spectator predictions.
+- [x] Add editable presets and optional streak scoring.
+- [x] Implement single-use personal loadouts and independently scheduled Chaos modifiers.
+- [x] Implement second chance, preset reactions and messages, and spectator predictions.
 - [ ] Add the 35 approved categories and reach 10,000 uniquely identified answers with complete, genuine clues.
 - [ ] Run full release validation and review approval for release actions.
 

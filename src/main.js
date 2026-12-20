@@ -162,7 +162,7 @@ async function start() {
     return;
   }
   if (!screen?.isConnected) return;
-  const { clueFor, secondaryClue, dictionaryEntries } = clueLibrary;
+  const { builtInAliases, clueFor, secondaryClue, dictionaryEntries } = clueLibrary;
   const pack = getPacks().find(({ id }) => id === settings.pack);
   const pool = buildWordPool(settings, pack && { ...pack, mix: settings.mix });
   const history = createWordHistory(readJSON(WORD_HISTORY_KEY));
@@ -174,8 +174,9 @@ async function start() {
   const custom = typeof entry === 'string' ? undefined : entry;
   soloCustom = Boolean(custom);
   soloDifficulty = custom?.difficulty ?? dictionaryEntries.get(answerKey(soloAnswer))?.difficulty ?? settings.difficulty;
-  const clue = clueFor(soloAnswer, custom?.category ?? settings.category, settings.clueMode, custom);
+  const clue = clueFor(soloAnswer, custom?.category ?? settings, settings.clueMode, custom);
   const secondary = custom ? custom.secondary : secondaryClue(soloAnswer);
+  const aliases = custom ? [] : builtInAliases(soloAnswer);
   const startedAt = now() + settings.readingSeconds * 1000;
   show(`<section class="panel">
     <button class="text-button" data-action="menu">← Main menu</button>
@@ -186,17 +187,17 @@ async function start() {
   const countdown = app.querySelector('[data-reading-clock]');
   const tick = () => {
     const remaining = startedAt - now();
-    if (remaining <= 0) beginSolo(clue, secondary, startedAt);
+    if (remaining <= 0) beginSolo(clue, secondary, startedAt, aliases);
     else updateReadingClock(countdown, remaining);
   };
   clock = setInterval(tick, 100);
   tick();
 }
 
-function beginSolo(clue, secondary, startedAt) {
+function beginSolo(clue, secondary, startedAt, aliases) {
   soloStreak = settings.streaks ? createStreak() : null;
   playSound('start');
-  round = createRound({ ...settings, answer: soloAnswer, secondary }, { now, startedAt });
+  round = createRound({ ...settings, answer: soloAnswer, secondary, aliases }, { now, startedAt });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>

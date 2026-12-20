@@ -1,0 +1,24 @@
+export const additionalMemberships = {
+  'Indian Cinema': [
+    'KGF Chapter 1', '777 Charlie', 'Kirik Party', 'Mungaru Male', 'Ugramm', 'Ulidavaru Kandanthe',
+    'Garuda Gamana Vrishabha Vahana', 'Dia', 'Samskara', 'Tabarana Kathe', 'Ondu Motteya Kathe',
+    'Bell Bottom', 'Chomana Dudi', 'Dweepa', 'Gulabi Talkies', 'Thaayi Saheba',
+  ],
+  'Kannada Cinema': ['Kantara', 'Lucia', 'Ghatashraddha', 'Rajkumar'],
+  'Indian History': ['Dholavira', 'Kittur Chennamma', 'Rani Abbakka', 'Vijayanagara Empire', 'Mahatma Gandhi'],
+  'Indian Geography': ['Jog Falls', 'Udupi', 'Belur'],
+  'Indian Cuisine': ['Mysore Pak', 'Bisi Bele Bath'],
+  'Indian Culture & Festivals': ['Yakshagana', 'Kasuti', 'Channapatna Toys'],
+  'Karnataka Special': ['Akki Roti', 'Vijayanagara Empire', 'Kantara'],
+};
+
+export const spellingAliases = {
+  'Mysuru Palace': ['Mysore Palace'],
+  'Bisi Bele Bath': ['Bisi Bele Bhaat'],
+  'Pani Puri': ['Golgappa', 'Puchka'],
+  Ganges: ['Ganga'],
+  'B. R. Ambedkar': ['Babasaheb Ambedkar'],
+  Koodiyattam: ['Kutiyattam'],
+  Sankarabharanam: ['Shankarabharanam'],
+  'Rani Abbakka': ['Abbakka Chowta'],
+};

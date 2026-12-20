@@ -17,7 +17,7 @@ export function auditClues(entries, authored) {
     if (!Array.isArray(pair) || pair.length !== 2) errors.push(`${key}: expected exactly two clues`);
   }
   for (const [key, entry] of entries) {
-    const { answer, category, difficulty, riddle, secondary } = entry;
+    const { answer, category, difficulty, riddle, secondary, aliases = [] } = entry;
     const normalized = answerKey(answer);
     if (key !== normalized || answers.has(normalized)) errors.push(`${answer}: invalid or duplicate normalized answer`);
     answers.add(normalized);
@@ -35,7 +35,7 @@ export function auditClues(entries, authored) {
         errors.push(`${answer}: malformed ${label}`);
         continue;
       }
-      if (containsAnswer(text, answer)) errors.push(`${answer}: answer appears in ${label}`);
+      if (containsAnswer(text, answer) || aliases.some((alias) => containsAnswer(text, alias))) errors.push(`${answer}: answer appears in ${label}`);
       if (/\b(?:todo|placeholder|coming soon|letter counts?|begins with the letter|ends with the letter|spelling pattern|fill this in)\b/i.test(text)) {
         errors.push(`${answer}: placeholder or spelling-based ${label}`);
       }

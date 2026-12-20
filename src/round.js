@@ -4,13 +4,13 @@ import { answerKey, formatWord } from './word-format.js';
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
 
-export function createRound({ answer, lives, seconds, secondary = null, guessRule = 'classic' }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
+export function createRound({ answer, lives, seconds, secondary = null, guessRule = 'classic', aliases = [] }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
   let deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
   const positions = new Set();
   const solution = formatWord(answer).toUpperCase();
-  const solutionKey = answerKey(solution);
+  const solutionKeys = new Set([answerKey(solution), ...aliases.map(answerKey)]);
   let remainingLives = lives;
   let attempts = 0;
   let correct = 0;
@@ -57,7 +57,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
       if (words.has(word)) return 'repeat';
       words.add(word);
       attempts++;
-      if (word === solutionKey) {
+      if (solutionKeys.has(word)) {
         correct++;
         for (const letter of solution) if (isLetter(letter)) letters.set(letter, 'correct');
         feedback = 'correct';
@@ -107,7 +107,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
   function tryFinalWord(value, time = now()) {
     if (finalWordTried || outcome !== 'lost' || time >= deadline) return 'ended';
     finalWordTried = true;
-    const solved = answerKey(value) === solutionKey;
+    const solved = solutionKeys.has(answerKey(value));
     attempts++;
     if (solved) {
       correct++;

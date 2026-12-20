@@ -1,6 +1,6 @@
 import { packEntries } from './packs.js';
-import { answerKey, wordAnswer } from './word-format.js';
-import { DIFFICULTIES, WORD_PACKS } from './words.js';
+import { wordAnswer } from './word-format.js';
+import { canonicalAnswerKey, DIFFICULTIES, WORD_PACKS } from './words.js';
 import { normalizeWordFilters } from './word-filters.js';
 
 export function buildWordPool(settings, pack) {
@@ -11,7 +11,7 @@ export function buildWordPool(settings, pack) {
   const levels = difficulties.map((difficulty) => DIFFICULTIES.indexOf(difficulty));
   const builtIn = [...new Map(included.flatMap((category) => levels
     .flatMap((level) => WORD_PACKS[category][level]))
-    .map((answer) => [answerKey(answer), answer])).values()];
+    .map((answer) => [canonicalAnswerKey(answer), answer])).values()];
   // Preserve the history key from the single-category rotation checkpoint.
   const scope = included.length === 1 && difficulties.length === 1
     ? [included[0], difficulties[0]] : [included, difficulties];
@@ -19,9 +19,9 @@ export function buildWordPool(settings, pack) {
   if (!custom.length) {
     return { words: builtIn, filter: JSON.stringify(scope), customFallback: Boolean(pack) };
   }
-  const customKeys = custom.map(({ answer }) => answerKey(answer)).sort();
+  const customKeys = custom.map(({ answer }) => canonicalAnswerKey(answer)).sort();
   const words = pack.mix
-    ? [...new Map([...builtIn, ...custom].map((entry) => [answerKey(wordAnswer(entry)), entry])).values()]
+    ? [...new Map([...builtIn, ...custom].map((entry) => [canonicalAnswerKey(wordAnswer(entry)), entry])).values()]
     : custom;
   return { words, filter: JSON.stringify([...scope, pack.mix === true, customKeys]), customFallback: false };
 }

@@ -53,10 +53,21 @@ test('category and difficulty filters build one distinct eligible pool with excl
   assert(!combined.words.includes('Purple Cap'));
   const excluded = buildWordPool({ categories: ['Mixed Categories'], excludedCategories: ['IPL'],
     difficulties: ['Easy', 'Medium', 'Hard', 'Nightmare'] });
-  assert.equal(excluded.words.length, 2150);
+  assert.equal(excluded.words.length, 2262);
   assert(!excluded.words.includes('Mumbai Indians'));
   assert.equal(new Set(excluded.words).size, excluded.words.length);
   const legacy = buildWordPool({ category: 'IPL', difficulty: 'Easy' });
   assert.equal(legacy.words.length, 12);
   assert.equal(buildWordPool({ categories: ['IPL'], excludedCategories: ['IPL'], difficulties: ['Easy'] }).words.length, 0);
+});
+
+test('overlapping cinema selections and transliteration aliases preserve one draw identity', () => {
+  const settings = { categories: ['Indian Cinema', 'Kannada Cinema'], difficulties: ['Medium'] };
+  const pool = buildWordPool(settings);
+  assert.equal(pool.words.filter((word) => word === 'Kantara').length, 1);
+  assert.equal(pool.words.filter((word) => word === 'Dia').length, 1);
+  const history = createWordHistory();
+  const known = drawWord(['Mysuru Palace'], history, 'geo', () => 0);
+  assert.equal(known, 'Mysuru Palace');
+  assert.equal(drawWord(['Mysore Palace', 'Hampi'], history, 'local', () => 0), 'Hampi');
 });

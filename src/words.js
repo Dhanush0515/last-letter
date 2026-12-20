@@ -1,5 +1,7 @@
 import { original } from './dictionary/original.js';
 import { topics } from './dictionary/topics.js';
+import { india } from './dictionary/india.js';
+import { additionalMemberships, spellingAliases } from './dictionary/memberships.js';
 import { cricket } from './dictionary/cricket.js';
 import { difficultyAdjustments } from './dictionary/difficulty-adjustments.js';
 import { english } from './dictionary/english.js';
@@ -27,7 +29,7 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const [category, levels] of Object.entries(cricket)) {
+for (const [category, levels] of Object.entries({ ...cricket, ...india })) {
   named[category] = levels.map((level) => level.split('|').map((answer) => {
     const word = formatWord(answer);
     const key = answerKey(word);
@@ -59,9 +61,48 @@ for (const [category, levels] of Object.entries(difficultyAdjustments)) {
   named[category] = adjusted;
 }
 
+export const CANONICAL_ANSWERS = new Map();
+for (const [category, levels] of Object.entries(named)) {
+  for (const [level, words] of levels.entries()) {
+    for (const answer of words) {
+      const key = answerKey(answer);
+      CANONICAL_ANSWERS.set(key, { answer, category, level, categories: [category], aliases: [] });
+    }
+  }
+}
+
+for (const [category, answers] of Object.entries(additionalMemberships)) {
+  const levels = named[category] ??= DIFFICULTIES.map(() => []);
+  for (const answer of answers) {
+    const entry = CANONICAL_ANSWERS.get(answerKey(answer));
+    if (!entry || entry.categories.includes(category)) throw new Error(`Invalid category membership: ${answer} / ${category}`);
+    entry.categories.push(category);
+    levels[entry.level].push(entry.answer);
+  }
+}
+
+const aliasKeys = new Map();
+for (const [canonical, aliases] of Object.entries(spellingAliases)) {
+  const key = answerKey(canonical);
+  const entry = CANONICAL_ANSWERS.get(key);
+  if (!entry) throw new Error(`Unknown answer for spelling alias: ${canonical}`);
+  for (const alias of aliases) {
+    const aliasKey = answerKey(alias);
+    if (aliasKey.length < 2 || alias.length > 60 || !/^[A-Za-z0-9 .,'!?&:;()\-]+$/.test(alias) ||
+        CANONICAL_ANSWERS.has(aliasKey) || aliasKeys.has(aliasKey)) throw new Error(`Invalid or duplicate spelling alias: ${alias}`);
+    aliasKeys.set(aliasKey, key);
+    entry.aliases.push(alias);
+  }
+}
+
+export function canonicalAnswerKey(answer) {
+  const key = answerKey(answer);
+  return aliasKeys.get(key) ?? key;
+}
+
 export const WORD_PACKS = {
   ...named,
-  [MIXED_CATEGORY]: DIFFICULTIES.map((_, index) => Object.values(named).flatMap((levels) => levels[index])),
+  [MIXED_CATEGORY]: DIFFICULTIES.map((_, index) => [...new Set(Object.values(named).flatMap((levels) => levels[index]))]),
 };
 export const CATEGORIES = Object.keys(WORD_PACKS);
 

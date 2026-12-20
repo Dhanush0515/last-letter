@@ -1,4 +1,5 @@
-import { answerKey, wordAnswer } from './word-format.js';
+import { canonicalAnswerKey } from './words.js';
+import { wordAnswer } from './word-format.js';
 
 export const WORD_HISTORY_KEY = 'last-letter-word-history';
 const MAX_ANSWERS = 12_000;
@@ -26,7 +27,7 @@ export function savedWordHistory(history) {
 
 export function drawWord(pool, history, filter, random = Math.random) {
   if (!pool.length) return undefined;
-  const entries = [...new Map(pool.map((entry) => [answerKey(wordAnswer(entry)), entry]))];
+  const entries = [...new Map(pool.map((entry) => [canonicalAnswerKey(wordAnswer(entry)), entry]))];
   let cycleStart = history.filters.get(filter) ?? 0;
   let eligible = entries.filter(([key]) => (history.answers.get(key) ?? 0) <= cycleStart);
   if (!eligible.length) {

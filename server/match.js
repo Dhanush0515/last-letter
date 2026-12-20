@@ -1,6 +1,6 @@
 import { revealPositionMatches } from '../src/precision.js';
 import { validateEntry } from '../src/word-entries.js';
-import { clueFor, secondaryClue } from '../src/clues.js';
+import { builtInAliases, clueFor, secondaryClue } from '../src/clues.js';
 import { randomInt } from 'node:crypto';
 import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
@@ -115,9 +115,9 @@ export class Match {
       const word = mode === 'duel' ? this.words.get(other) ?? fallback : sharedAnswer;
       const answer = wordAnswer(word);
       const custom = typeof word === 'string' ? undefined : word;
-      const clue = clueFor(answer, custom?.category ?? this.settings.category, clueMode, custom);
+      const clue = clueFor(answer, custom?.category ?? this.settings, clueMode, custom);
       return {
-        player, answer, clue, secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
+        player, answer, clue, aliases: custom ? [] : builtInAliases(answer), secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
         lives, maximumLives: lives, powerUsed: false, secondChanceAt: null, secondChanceUsed: false, shield: false, safetyNet: effect === 'shield', points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
@@ -140,7 +140,7 @@ export class Match {
     for (const entry of this.entries) entry.deadline = this.deadline;
     if (!this.shared) {
       for (const entry of this.entries) {
-        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary, guessRule: this.settings.guessRule },
+        entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary, guessRule: this.settings.guessRule, aliases: entry.aliases },
           { now: this.now, startedAt: time, random: secureRandom });
       }
     }
@@ -254,13 +254,17 @@ export class Match {
     entry.secondChanceAt = expires;
   }
 
+  synonymMatches(entry, normalizedGuess) {
+    return normalizedGuess === answerKey(entry.answer) || entry.aliases.some((alias) => answerKey(alias) === normalizedGuess);
+  }
+
   finalWord(entry, value, time) {
     entry.secondChanceAt = null;
     let feedback;
     if (entry.engine) {
       feedback = entry.engine.tryFinalWord(value, time);
     } else {
-      const solved = answerKey(this.answer) === answerKey(value);
+      const solved = this.synonymMatches(entry, answerKey(value));
       entry.attempts++;
       if (solved) {
         const hidden = this.hiddenSharedLetters();
@@ -332,7 +336,7 @@ export class Match {
       const key = `${kind}:${guess}`;
       if (entry.misses.has(key) || (kind === 'letter' && this.revealed.has(value))) return 'repeat';
       entry.attempts++;
-      const correct = kind === 'word' ? guess === answerKey(answer) : answer.includes(value);
+      const correct = kind === 'word' ? this.synonymMatches(entry, guess) : answer.includes(value);
       if (correct) {
         const letters = kind === 'word' ? hidden : [value];
         for (const letter of letters) this.revealed.set(letter, 'correct');

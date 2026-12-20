@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cricket } from '../src/dictionary/cricket.js';
+import { india } from '../src/dictionary/india.js';
 import { english } from '../src/dictionary/english.js';
 import { original } from '../src/dictionary/original.js';
 import { topics } from '../src/dictionary/topics.js';
@@ -10,9 +11,10 @@ import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/wor
 
 test('every source answer is unique, ASCII-playable and solvable through letter guesses', () => {
   const marked = new Set();
-  const sources = [original, topics, { 'General English': english }, cricket];
+  const sources = [original, topics, { 'General English': english }, cricket, india];
   for (const source of sources) {
     if (source === cricket) assert.equal(marked.size, 2102);
+    if (source === india) assert.equal(marked.size, 2198);
     for (const [category, levels] of Object.entries(source)) {
       assert(CATEGORIES.includes(category));
       assert.equal(levels.length, DIFFICULTIES.length);
@@ -39,7 +41,7 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
       }
     }
   }
-  assert.equal(marked.size, 2198);
+  assert.equal(marked.size, 2310);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
 });
 
@@ -51,5 +53,5 @@ test('difficulty adjustments keep familiar clues accessible and specialized entr
   assert.equal(tiers('General English', 'Polybutene'), 3);
   assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
   assert.equal(tiers('Movies', 'Jurassic Park'), 0);
-  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [664, 670, 497, 367]);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [692, 698, 525, 395]);
 });

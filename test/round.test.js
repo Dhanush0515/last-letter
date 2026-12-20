@@ -2,7 +2,7 @@ import { answerKey } from '../src/word-format.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRound } from '../src/round.js';
-import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS, pickWord } from '../src/words.js';
+import { CANONICAL_ANSWERS, CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS, pickWord } from '../src/words.js';
 
 test('a letter reveals every occurrence; punctuation and spaces are visible initially', () => {
   const round = createRound({ answer: 'Bee-Bee 2!', lives: 6, seconds: 0 });
@@ -76,26 +76,31 @@ test('untimed rounds report elapsed time and freeze it when won', () => {
 });
 
 test('dictionary packs cover all difficulties and rotate unique answers', () => {
-  assert.equal(CATEGORIES.length, 16);
+  assert.equal(CATEGORIES.length, 23);
   assert.equal(DIFFICULTIES.length, 4);
   const unique = new Set();
   for (const category of CATEGORIES) {
     for (const [index, difficulty] of DIFFICULTIES.entries()) {
       const pack = WORD_PACKS[category][index];
       if (category === 'Cricket' || category === 'IPL') assert.equal(pack.length, 12);
-      else assert(pack.length >= 20, `${category} / ${difficulty}`);
+      else assert(pack.length >= (['Indian Cinema', 'Kannada Cinema', 'Indian Cuisine', 'Indian Geography',
+        'Indian History', 'Indian Culture & Festivals', 'Karnataka Special'].includes(category) ? 4 : 20), `${category} / ${difficulty}`);
       assert.equal(pickWord(category, difficulty, undefined, () => 0), pack[0]);
       assert.equal(pickWord(category, difficulty, pack[0], () => 0), pack[1]);
       if (category === MIXED_CATEGORY) continue;
+      assert.equal(new Set(pack.map(answerKey)).size, pack.length);
       for (const word of pack) {
         assert(word.length <= 100 && /[A-Za-z]/.test(word));
         const key = answerKey(word);
-        assert(!unique.has(key), word);
-        unique.add(key);
+        assert(CANONICAL_ANSWERS.get(key).categories.includes(category), word);
+        if (CANONICAL_ANSWERS.get(key).category === category) {
+          assert(!unique.has(key), word);
+          unique.add(key);
+        }
       }
     }
   }
-  assert.equal(unique.size, 2198);
+  assert.equal(unique.size, 2310);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), unique);
 });
 
@@ -177,4 +182,11 @@ test('precision checks completion after misses and an incorrect guess still lose
   assert.equal(last.snapshot().outcome, 'lost');
   assert.equal(last.snapshot().remainingLives, 0);
   assert.equal(last.apply('letter', 'P'), 'ended');
+});
+
+test('approved spelling aliases solve the canonical answer without changing displayed tiles', () => {
+  const round = createRound({ answer: 'Mysuru Palace', aliases: ['Mysore Palace'], lives: 6, seconds: 30, guessRule: 'precision' });
+  assert.equal(round.apply('word', 'mysore palace'), 'correct');
+  assert.equal(round.snapshot().answer, 'Mysuru Palace');
+  assert.equal(round.snapshot().tiles.join(''), 'MYSURU PALACE');
 });
