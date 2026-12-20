@@ -1,3 +1,4 @@
+import { popVariety } from './dictionary/pop-variety.js';
 import { indiaVariety } from './dictionary/india-variety.js';
 import { variety } from './dictionary/variety.js';
 import { culture } from './dictionary/culture.js';
@@ -37,7 +38,7 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety]) {
+for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety]) {
   for (const [category, levels] of Object.entries(source)) {
     const pool = named[category] ??= DIFFICULTIES.map(() => []);
     for (const [index, level] of levels.entries()) {

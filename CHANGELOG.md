@@ -15,6 +15,7 @@
 - Added 100 complete pairs in Marvel & DC, Brands & Logos, Pokemon, Everyday Objects, and Mythical Creatures.
 - Added 100 complete pairs in Music & Artists, Professions, Countries & Capitals, Celebrities, and Technology & Gadgets.
 - Added 100 complete pairs for Gen Z Slang, Social Media, YouTubers & Streamers, Gaming Characters, and Popular TV & Netflix Shows.
+- Added another 100 pairs for Music & Artists, Gen Z Slang, Social Media, Gaming Slang, and Nostalgia & Childhood.
 - Added 100 complete pairs to Indian Cuisine, Indian Geography, Indian Culture & Festivals, Karnataka Special, and Kannada Cinema, with more shared memberships and accepted spellings.
 - Added another 100 pairs to Fast Food & Snacks, Everyday Objects, Emoji Phrases, Professions, and Countries & Capitals, with 85 of those answers in Easy or Medium.
 - Added 100 complete pairs for Indian Content Creators, Fast Food & Snacks, Things Everyone Knows, Emoji Phrases, and Nostalgia & Childhood. All 35 planned new categories are selectable.
