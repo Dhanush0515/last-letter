@@ -1,4 +1,8 @@
 export const additionalMemberships = {
+  'Indian Content Creators': ['Yashraj Mukhate', 'Dhinchak Pooja'],
+  'Fast Food & Snacks': ['Popcorn', 'Pretzel', 'Samosa', 'Pani Puri', 'Sfenj', 'Burrito', 'Banh Mi', 'Pupusa'],
+  'Things Everyone Knows': ['Pencil', 'Toothbrush', 'Mirror', 'Blanket', 'Paper', 'Keyboard', 'Compass', 'Towel'],
+  'Nostalgia & Childhood': ['Mario', 'Wii Sports', 'Channapatna Toys', 'Lego'],
   'Superheroes & Villains': ['Batman', 'Spider-Man', 'Iron Man', 'Black Panther', 'Hulk', 'Captain America', 'Wonder Woman',
     'Superman', 'The Flash', 'Doctor Strange', 'Deadpool', 'Black Widow', 'Magneto', 'Harley Quinn', 'Doctor Doom',
     'Nightcrawler', 'The Riddler', 'Mister Mxyzptlk', 'Swamp Thing', 'Beta Ray Bill', 'Martian Manhunter'],

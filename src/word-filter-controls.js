@@ -12,6 +12,8 @@ const preferredGroups = {
   'People and places': ['Music & Artists', 'Professions', 'Countries & Capitals', 'Celebrities', 'Technology & Gadgets'],
   'Internet and entertainment': ['Gen Z Slang', 'Social Media', 'YouTubers & Streamers', 'Gaming Characters', 'Popular TV & Netflix Shows'],
   'Internet slang and memes': ['Gaming Slang', 'Indian Memes', 'Kannada Memes & Slang', 'Cricket Memes & Nicknames'],
+  'Everyday and nostalgic': ['Fast Food & Snacks', 'Things Everyone Knows', 'Emoji Phrases', 'Nostalgia & Childhood'],
+  'Indian internet': ['Indian Content Creators'],
   'Comics': ['Superheroes & Villains'],
   'Science and sports': ['Animals', 'Science and Technology', 'Sports', 'Cricket', 'IPL'],
 };
