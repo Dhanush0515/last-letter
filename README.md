@@ -1,8 +1,8 @@
 # Last Letter
 
-Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 25 themed categories contain 2,406 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 30 themed categories contain 2,506 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Party & Performance Update is in development (`1.2.0-dev.0`). All 2,406 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Party & Performance Update is in development (`1.2.0-dev.0`). All 2,506 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -26,7 +26,7 @@ You can spend one life per round to reveal a random hidden letter or an availabl
 
 ## Categories
 
-Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, Famous Characters, Cricket, or IPL. Each category supports Easy, Medium, Hard, and Nightmare. Cricket and IPL each have 48 answers, with 12 per difficulty. Cricket covers the rules, grounds, players, and traditions of the wider sport. IPL focuses on franchises, players, awards, auction rules, and moments from Indian Premier League seasons. The regional group includes Indian Cinema, Kannada Cinema, Indian Cuisine, Indian Geography, Indian History, Indian Culture & Festivals, and Karnataka Special. Special interests include Football, Automobiles & Motorsport, and Computers & Programming. An answer can belong to more than one category and counts once in a combined pool. When available, common spelling aliases work as full-word guesses while the canonical title stays on the board.
+Choose General English, Gaming, Anime and Manga, Movies, Geography, TV Series, Animals, Food and Drinks, Science and Technology, Sports, Mythology, History, Famous Characters, Cricket, or IPL. Each category supports Easy, Medium, Hard, and Nightmare. Cricket and IPL each have 48 answers, with 12 per difficulty. Cricket covers the rules, grounds, players, and traditions of the wider sport. IPL focuses on franchises, players, awards, auction rules, and moments from Indian Premier League seasons. The regional group includes Indian Cinema, Kannada Cinema, Indian Cuisine, Indian Geography, Indian History, Indian Culture & Festivals, and Karnataka Special. Special interests include Football, Automobiles & Motorsport, Computers & Programming, Brands & Logos, and Everyday Objects. The fiction group includes Marvel & DC, Pokemon, and Mythical Creatures. An answer can belong to more than one category and counts once in a combined pool. When available, common spelling aliases work as full-word guesses while the canonical title stays on the board.
 
 ## Full-word guessing
 
@@ -119,7 +119,7 @@ If a production release fails, pause automatic deploys. In the Render service's 
 
 The bundled Press Start 2P font is distributed under the [SIL Open Font License](src/fonts/OFL.txt).
 
-The dictionary combines curated themed lists and selected Princeton WordNet headwords. The development catalog favors familiar answers in Easy and Medium, and reserves more specialized subjects for Hard and Nightmare. It currently has 716 Easy, 722 Medium, 549 Hard, and 419 Nightmare answers. See the [WordNet license](public/licenses/WORDNET.txt).
+The dictionary combines curated themed lists and selected Princeton WordNet headwords. The development catalog favors familiar answers in Easy and Medium, and reserves more specialized subjects for Hard and Nightmare. It currently has 741 Easy, 747 Medium, 574 Hard, and 444 Nightmare answers. See the [WordNet license](public/licenses/WORDNET.txt).
 
 ## Custom word packs
 

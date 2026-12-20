@@ -1,4 +1,10 @@
 export const additionalMemberships = {
+  'Marvel & DC': ['Batman', 'Spider-Man', 'Iron Man', 'Black Panther', 'The Dark Knight', 'The Avengers'],
+  'Brands & Logos': ['Toyota', 'Honda', 'BMW', 'Tesla', 'Mercedes-Benz'],
+  Pokemon: ['Pokemon'],
+  'Everyday Objects': ['Blanket', 'Pencil', 'Paper', 'Compass', 'Thimble', 'Cauldron', 'Hammock',
+    'Swatch', 'Dewar', 'Armoire', 'Cufflink', 'Yoke', 'Capstan', 'Soutane', 'Towel'],
+  'Mythical Creatures': ['Sphinx', 'Sleipnir', 'Phoenix', 'Minotaur', 'Pegasus', 'Chimera', 'Cyclops', 'Dullahan', 'Cipactli'],
   Football: ['Soccer', 'Offside', 'Hat Trick', 'Overhead Kick', 'Nutmeg', 'Catenaccio', 'Goal', 'Penalty'],
   'Automobiles & Motorsport': ['Windshield', 'Brake', 'Fender', 'Radiator', 'Gauge', 'Turbine'],
   'Computers & Programming': ['Keyboard', 'Processor', 'Tablet', 'Sandbox', 'Semiconductor'],
