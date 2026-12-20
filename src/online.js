@@ -1,3 +1,4 @@
+import { gameLetter } from './keyboard-input.js';
 import { GUESS_RULES, precisionFeedback } from './precision.js';
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
 import { readStored, writeStored, SESSION_KEY } from './browser-storage.js';
@@ -13,6 +14,7 @@ import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './onl
 import { avatar } from './avatars.js';
 
 const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const MAX_QUEUED_LETTERS = 8;
 const options = (values, selected, label = (value) => value) => values.map((value) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
 const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One life lost.',
@@ -26,6 +28,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   let offset = 0;
   let feedback = '';
   let pending;
+  const queuedLetters = new Set();
+  let activeLetter;
   let lastScreen;
   let closed = false;
   let warnedDeadline;
@@ -60,13 +64,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (element) element.textContent = text;
   }
 
-  function send(action, payload = {}) {
+  function send(action, payload = {}, onAccepted) {
     if (!socket.connected) {
       if (!state) socket.connect();
       message('Connecting to the arcade. Try again in a moment.');
-      return;
+      return false;
     }
-    if (pending) return;
+    if (pending) return false;
     const request = Symbol(action);
     pending = request;
     socket.timeout(5000).emit('room:action', {
@@ -75,7 +79,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     }, (error, response) => {
       if (closed || pending !== request) return;
       pending = undefined;
+      if (action === 'guess' && payload.kind === 'letter') activeLetter = undefined;
+      if (error || !response?.ok) clearLetters();
+      else {
+        updateKeys();
+        queueMicrotask(drainLetters);
+      }
       if (error) return message('The server did not respond. Try again.');
+      if (!response) return message('The server sent no response. Try again.');
       if (response.token) writeStored(SESSION_KEY, response.token, 'sessionStorage');
       if (!response.ok) {
         if (action === 'resume') {
@@ -85,6 +96,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         }
         return message(response.error);
       }
+      onAccepted?.();
       if (action === 'leave') exit();
       else if (action === 'resume') {
         justResumed = true;
@@ -102,6 +114,51 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       }
       else message('');
     });
+    return true;
+  }
+
+  function updateKeys() {
+    const match = state?.match;
+    if (match?.phase !== 'play') return;
+    for (const key of root.querySelectorAll('.key[data-letter]')) {
+      const letter = key.dataset.letter;
+      const status = match.letters[letter] ?? '';
+      const waiting = letter === activeLetter || queuedLetters.has(letter);
+      if (key.dataset.status !== status) key.dataset.status = status;
+      if (waiting) key.dataset.pending = 'true';
+      else delete key.dataset.pending;
+      key.disabled = !match.canGuess;
+      key.setAttribute('aria-disabled', String(Boolean(status) || waiting));
+    }
+  }
+
+  function clearLetters() {
+    queuedLetters.clear();
+    activeLetter = undefined;
+    updateKeys();
+  }
+
+  function drainLetters() {
+    if (pending || !socket.connected || !state?.match?.canGuess) return;
+    for (const letter of queuedLetters) {
+      queuedLetters.delete(letter);
+      if (state.match.letters[letter]) continue;
+      activeLetter = letter;
+      send('guess', { kind: 'letter', value: letter });
+      break;
+    }
+    updateKeys();
+  }
+
+  function submitLetter(letter) {
+    if (!state?.match?.canGuess || state.match.letters[letter] ||
+        activeLetter === letter || queuedLetters.has(letter)) return;
+    if (!socket.connected) return message('Connection lost. Reconnecting…');
+    if (pending && state.settings.mode === 'turn') return message('One guess per turn. Waiting for the server.');
+    if (queuedLetters.size >= MAX_QUEUED_LETTERS) return message('Letter queue full. Try again shortly.');
+    queuedLetters.add(letter);
+    updateKeys();
+    drainLetters();
   }
 
   function exit() {
@@ -216,8 +273,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <span>${turn}${match.turnDeadline ? ` · <strong data-deadline="${match.turnDeadline}"></strong>` : ''}</span>
         <span>${match.deadline ? `Round <strong data-round-clock data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
       </div>
-      ${match.spectator ? '<p class="spectator">Spectating this round</p>' :
-        !match.canGuess && !turn ? '<p>Waiting for the other players.</p>' : ''}
+      <p id="online-round-notice" ${match.spectator ? 'class="spectator"' : !match.canGuess && !turn ? '' : 'hidden'}>
+        ${match.spectator ? 'Spectating this round' : 'Waiting for the other players.'}</p>
       ${clueDisplay(match.clue)}
       <div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <div class="word" role="img" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
@@ -231,7 +288,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       </form>
       <button id="online-extra-hint" data-online="hint" data-hint="clue" ${disabled || !match.hint || !match.extraClueAvailable ? 'disabled' : ''}>EXTRA CLUE · −1 LIFE</button>
       <button id="online-letter-hint" data-online="hint" data-hint="letter" ${disabled || !match.hint ? 'disabled' : ''}>REVEAL LETTER · −1 LIFE</button></div>
-      ${match.secondary ? `<p class="reading-riddle" role="status">${escapeHtml(match.secondary)}</p>` : ''}`;
+      <p id="online-secondary" class="reading-riddle" role="status" ${match.secondary ? '' : 'hidden'}>${escapeHtml(match.secondary ?? '')}</p>`;
   }
 
   function results(match, host) {
@@ -254,6 +311,27 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         : '<button class="primary" data-online="next">Next round</button>'}</div>` : '<p>Waiting for the host.</p>'}`;
   }
 
+  function updatePlayingScreen(match) {
+    // Keep the keyboard, input, clue control, feedback region and artwork mounted.
+    const view = document.createElement('template');
+    view.innerHTML = gameplay(match);
+    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary']) {
+      const current = root.querySelector(selector);
+      const next = view.content.querySelector(selector);
+      const label = next.getAttribute('aria-label');
+      if (label !== null && current.getAttribute('aria-label') !== label) current.setAttribute('aria-label', label);
+      current.hidden = next.hidden;
+      current.className = next.className;
+      if (selector === '.hud' && current.dataset.source === next.innerHTML) continue;
+      if (current.innerHTML !== next.innerHTML) current.innerHTML = next.innerHTML;
+      if (selector === '.hud') current.dataset.source = next.innerHTML;
+    }
+    for (const selector of ['#online-word', '#online-guess-submit', '#online-extra-hint', '#online-letter-hint']) {
+      root.querySelector(selector).disabled = view.content.querySelector(selector).disabled;
+    }
+    updateKeys();
+  }
+
   function render() {
     const match = state?.match;
     const phaseTitles = { words: 'Secret Word', reading: 'Get Ready', play: 'Online Round', results: 'Round Results', final: 'Match Results' };
@@ -261,7 +339,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     document.title = `${title} — Last Letter`;
     const screen = match ? `${match.matchId}:${match.number}:${match.phase}` : state?.code ?? 'entry';
     const same = screen === lastScreen;
-    const previousRiddle = same ? root.querySelector('.riddle-reveal') : null;
+    if (same && match?.phase === 'play') {
+      updatePlayingScreen(match);
+      paintStage(match, true);
+      clock();
+      return;
+    }
     const oldActive = document.activeElement;
     const active = root.contains(oldActive) ? oldActive : null;
     const focusKey = active?.id || active?.name || active?.dataset.online;
@@ -270,9 +353,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     root.innerHTML = `<button class="text-button" data-online="leave">← ${state ? 'Leave room' : 'Main menu'}</button>
       ${!state ? entry() : !match ? lobby(host) : ['play', 'reading', 'words'].includes(match.phase) ? gameplay(match) : results(match, host)}
       <p class="feedback" id="online-feedback" role="status"></p>`;
-    const riddle = root.querySelector('.riddle-reveal');
-    if (previousRiddle && riddle) riddle.replaceWith(previousRiddle);
-    else bindRiddle(riddle?.querySelector('button'));
+    bindRiddle(root.querySelector('.riddle-reveal button'));
+    updateKeys();
     for (const field of root.querySelectorAll('[data-preserve], #online-settings select')) {
       if (formValues.has(field.name)) field.value = formValues.get(field.name);
     }
@@ -284,6 +366,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       (target ?? root.querySelector('h1')).focus({ preventScroll: true });
       if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
     }
+    paintStage(match, same);
+    lastScreen = screen;
+    message(feedback);
+    clock();
+  }
+
+  function paintStage(match, same) {
     const stage = root.querySelector('.online-stage canvas');
     if (stage) {
       const player = state.players.find(({ id }) => id === state.self);
@@ -292,15 +381,16 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const won = match.phase === 'final' ? match.totals[0].points === match.totals.find(({ id }) => id === state.self)?.points : finished?.rank === 1;
       const lost = state.settings.lives - (progress?.lives ?? finished?.remainingLives ?? state.settings.lives);
       stage.parentElement.classList.toggle('last-life-stage', progress?.lives === 1);
-      drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
+      const frame = [won ? state.settings.lives : lost, state.settings.lives, player.character].join(':');
+      if (stage.dataset.frame !== frame) {
+        drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
+        stage.dataset.frame = frame;
+      }
       if (!same && match.report) {
         react(stage, won ? 'victory' : 'defeat');
         playSound(won ? 'victory' : 'defeat');
       }
     }
-    lastScreen = screen;
-    message(feedback);
-    clock();
   }
 
   root.addEventListener('click', async (event) => {
@@ -329,7 +419,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     } else if (action === 'ready') {
       send(action, { ready: !state.players.find(({ id }) => id === state.self).ready });
     } else if (action === 'kick') send(action, { target: button.dataset.player });
-    else if (action === 'letter' || action === 'hint') send('guess', { kind: action, value: button.dataset.letter ?? button.dataset.hint });
+    else if (action === 'letter') submitLetter(button.dataset.letter);
+    else if (action === 'hint') {
+      if (!send('guess', { kind: action, value: button.dataset.hint }) && pending) message('Wait for the current guess before using a hint.');
+    }
     else send(action);
   });
 
@@ -362,15 +455,19 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       send('word', { entry: { answer: data.get('value'), category: data.get('category'),
         riddle: data.get('riddle'), secondary: data.get('secondary') } });
     } else if (form.id === 'online-guess') {
-      send('guess', { kind: 'word', value: data.get('value') });
-      form.reset();
+      const value = data.get('value');
+      const sent = send('guess', { kind: 'word', value }, () => {
+        if (form.elements.value.value === value) form.reset();
+      });
+      if (!sent && pending) message('Wait for the current guess before submitting your answer.');
     }
   });
 
   function onKey(event) {
-    if (!state?.match?.canGuess || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        event.target.closest('input, textarea, select, [contenteditable]') || !/^[a-z]$/i.test(event.key)) return;
-    send('guess', { kind: 'letter', value: event.key });
+    const letter = state?.match?.canGuess && gameLetter(event);
+    if (!letter) return;
+    event.preventDefault();
+    submitLetter(letter);
   }
 
   socket.on('connect', () => {
@@ -380,6 +477,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   });
   socket.on('disconnect', (reason) => {
     pending = undefined;
+    clearLetters();
     if (reason === 'io server disconnect' && !state) message('Connection idle. Select Create room or Join room to reconnect.');
     else message('Connection lost. Reconnecting…');
   });
@@ -398,12 +496,16 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       matchAwards = Math.max(matchAwards, record({ id: next.match.matchId, mode: next.settings.mode, won: standing.rank === 1,
         score: standing.points, players: next.players.length, ...next.match.performance }));
     }
+    const priorMatch = state?.match;
     state = next;
+    if (!next.match?.canGuess || next.match.matchId !== priorMatch?.matchId || next.match.roundId !== priorMatch?.roundId ||
+        next.match.turnVersion !== priorMatch?.turnVersion) clearLetters();
     offset = state.serverTime - performance.now();
     render();
   });
   socket.on('room:closed', (reason) => {
     state = null;
+    clearLetters();
     writeStored(SESSION_KEY, null, 'sessionStorage');
     render();
     message(reason);

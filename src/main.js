@@ -1,5 +1,6 @@
 import { GUESS_RULES, precisionFeedback } from './precision.js';
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
+import { gameLetter } from './keyboard-input.js';
 import { DEFAULT_CLUE_SETTINGS } from './clue-options.js';
 import { localId, readStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openPrivacy, openRecords } from './player-screens.js';
@@ -15,7 +16,7 @@ import { answerKey, wordAnswer } from './word-format.js';
 import { openPacks } from './pack-screen.js';
 import { escapeHtml, getPacks, packEntries, packOptions } from './packs.js';
 import './style.css';
-import { ALPHABET, createRound } from './round.js';
+import { createRound } from './round.js';
 import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
 import { drawArcade, react } from './art.js';
 
@@ -352,10 +353,10 @@ app.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (!board || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-    event.target.closest('input, textarea, select, [contenteditable]') || event.key.length !== 1) return;
-  const letter = event.key.toUpperCase();
-  if (ALPHABET.includes(letter)) guess('letter', letter);
+  const letter = board && gameLetter(event);
+  if (!letter) return;
+  event.preventDefault();
+  guess('letter', letter);
 });
 
 const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
