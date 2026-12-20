@@ -2,7 +2,7 @@ import { GUESS_RULES, precisionFeedback } from './precision.js';
 import { bindRiddle, clueDisplay, clueSettings, readingDisplay, updateReadingClock } from './clue-display.js';
 import { gameLetter } from './keyboard-input.js';
 import { DEFAULT_CLUE_SETTINGS } from './clue-options.js';
-import { localId, readStored, SESSION_KEY } from './browser-storage.js';
+import { localId, readJSON, readStored, writeStored, SESSION_KEY } from './browser-storage.js';
 import { openHelp, openPrivacy, openRecords } from './player-screens.js';
 import { record } from './player-records.js';
 import { independentScore } from './scoring.js';
@@ -12,12 +12,14 @@ import { applyDisplay, preferences, updatePreferences } from './preferences.js';
 import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
-import { answerKey, wordAnswer } from './word-format.js';
+import { wordAnswer } from './word-format.js';
 import { openPacks } from './pack-screen.js';
-import { escapeHtml, getPacks, packEntries, packOptions } from './packs.js';
+import { escapeHtml, getPacks, packOptions } from './packs.js';
 import './style.css';
 import { createRound } from './round.js';
-import { CATEGORIES, DIFFICULTIES, WORD_PACKS, pickFrom } from './words.js';
+import { CATEGORIES, DIFFICULTIES } from './words.js';
+import { buildWordPool, poolDescription } from './word-pool.js';
+import { createWordHistory, drawWord, savedWordHistory, WORD_HISTORY_KEY } from './word-history.js';
 import { drawArcade, react } from './art.js';
 
 const app = document.querySelector('#app');
@@ -30,7 +32,7 @@ let round;
 let soloId;
 let soloCustom;
 let clock;
-let previous;
+let soloAnswer;
 let board;
 let reading = false;
 const now = () => performance.now();
@@ -122,9 +124,20 @@ function configure() {
           <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
           <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
         </div>
+        <p id="solo-pool-count" role="status"></p>
         <button class="primary" type="submit">START ROUND <span aria-hidden="true">▶</span></button>
       </form>
     </section>`);
+  const form = app.querySelector('#setup');
+  const updatePoolCount = () => {
+    const choices = new FormData(form);
+    const pack = getPacks().find(({ id }) => id === choices.get('pack'));
+    const pool = buildWordPool({ category: choices.get('category'), difficulty: choices.get('difficulty') },
+      pack && { ...pack, mix: choices.has('mix') });
+    form.querySelector('#solo-pool-count').textContent = poolDescription(pool.words.length, 1, pool.customFallback);
+  };
+  form.addEventListener('change', updatePoolCount);
+  updatePoolCount();
 }
 
 async function start() {
@@ -144,18 +157,17 @@ async function start() {
   if (!screen?.isConnected) return;
   const { clueFor, secondaryClue } = clueLibrary;
   const pack = getPacks().find(({ id }) => id === settings.pack);
-  const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
-  const customWords = packEntries(pack, settings.difficulty);
-  const pool = !customWords.length ? builtIn : settings.mix
-    ? [...new Map([...builtIn, ...customWords].map((word) => [answerKey(wordAnswer(word)), word])).values()]
-    : customWords;
-  const entry = pickFrom(pool, previous);
-  previous = wordAnswer(entry);
+  const pool = buildWordPool(settings, pack && { ...pack, mix: settings.mix });
+  const history = createWordHistory(readJSON(WORD_HISTORY_KEY));
+  const entry = drawWord(pool.words, history, pool.filter);
+  if (!entry) return;
+  writeStored(WORD_HISTORY_KEY, JSON.stringify(savedWordHistory(history)));
+  soloAnswer = wordAnswer(entry);
   soloId = localId();
   const custom = typeof entry === 'string' ? undefined : entry;
   soloCustom = Boolean(custom);
-  const clue = clueFor(previous, custom?.category ?? settings.category, settings.clueMode, custom);
-  const secondary = custom ? custom.secondary : secondaryClue(previous);
+  const clue = clueFor(soloAnswer, custom?.category ?? settings.category, settings.clueMode, custom);
+  const secondary = custom ? custom.secondary : secondaryClue(soloAnswer);
   const startedAt = now() + settings.readingSeconds * 1000;
   show(`<section class="panel">
     <button class="text-button" data-action="menu">← Main menu</button>
@@ -175,7 +187,7 @@ async function start() {
 
 function beginSolo(clue, secondary, startedAt) {
   playSound('start');
-  round = createRound({ ...settings, answer: previous, secondary }, { now, startedAt });
+  round = createRound({ ...settings, answer: soloAnswer, secondary }, { now, startedAt });
   show(`
     <section class="panel">
       <button class="text-button" data-action="menu">← Main menu</button>

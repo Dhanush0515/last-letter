@@ -726,3 +726,26 @@ for (const category of ['Cricket', 'IPL']) {
     });
   }
 }
+
+test('shared rooms consume ten words without repetition and retain the cycle through rematch', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  const settings = { category: 'IPL', difficulty: 'Easy', rounds: 10 };
+  await setup(players, settings, { holdReading: true });
+  assert.equal(host.state.eligibleCount, 12);
+  const answers = new Set();
+  for (let index = 0; index < 12; index++) {
+    const reading = await guest.until(({ match }) => match.phase === 'reading');
+    const selected = [...dictionaryEntries.values()].find(({ riddle }) => riddle === reading.match.clue.riddle);
+    assert.equal(selected?.category, 'IPL');
+    assert.equal(selected?.difficulty, 'Easy');
+    assert(!answers.has(selected.answer), selected.answer);
+    answers.add(selected.answer);
+    await finishReading(players);
+    await host.ok('guess', { kind: 'word', value: selected.answer });
+    await host.until(({ match }) => match.phase === (index === 9 ? 'final' : 'results'));
+    if (index < 11) await host.ok(index === 9 ? 'rematch' : 'next');
+  }
+  assert.equal(answers.size, 12);
+});

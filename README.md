@@ -2,7 +2,7 @@
 
 Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 15 themed categories contain 2,198 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Riddle Update is in development (`1.1.0-dev.0`). All 2,102 original answers and all 96 expansion answers have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Party & Performance Update is in development (`1.2.0-dev.0`). All 2,102 original answers and all 96 expansion answers have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
 
 ## Local development
 
@@ -22,7 +22,7 @@ Stop the developer server before running `npm start` on the same port. Both comm
 
 Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
-You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings and draws a different word.
+You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings. Solo draws from unused eligible answers and remembers them in this browser until the pool cycles. Use **Reset solo word history** in Settings to clear the draw history.
 
 ## Categories
 
@@ -44,6 +44,12 @@ Choose a guest name and pixel avatar. Create a room or join using an invitation 
 - **Shared-board race** lets eligible players guess simultaneously on one board. The server credits the first accepted reveal.
 
 In Party games with player-selected words, the setter rotates and spectates their own round. Any missing submissions at the 60-second deadline use a computer word. Hosts can disable hints. Each eligible player may spend one life on an available extra clue or a letter reveal. In shared modes, revealed letters are visible to everyone and award no points. A purchased extra clue stays private to its buyer and remains visible to them on reconnect. The server reveals answers in the round results only. Online rounds with the timer off have a 15-minute safety deadline.
+
+## Word rotation
+
+Setup shows how many distinct answers are eligible. Computer-selected rounds draw without replacement from that pool, then reshuffle on exhaustion. The next cycle avoids using the last answer immediately when the pool has alternatives. Overlapping filters prioritize answers the player or room has yet to see. The host sees a warning when the pool is smaller than the number of rounds.
+
+Solo history is stored in this browser profile. Online history is held by the server for the lifetime of the room, including rematches, reconnects, and host migration. A server restart or room expiry clears online history.
 
 ## Scoring
 

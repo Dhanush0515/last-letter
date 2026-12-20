@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-dev.0 — The Party & Performance Update (in development)
+
+- Added an ordered online keyboard queue and pending-key feedback. Gameplay updates retain active controls and full-word input.
+- Added non-repeating answer rotation, browser-local Solo history and reset, room-level history across rematches, and eligible pool counts and warnings.
+
 ## 1.1.0-dev.0 — The Riddle Update (in development)
 
 - Added optional Precision Guessing in Solo, 1v1, and all three Party modes. Incorrect equal-length guesses reveal exact positions without scoring or using the paid hint. Classic remains the default.

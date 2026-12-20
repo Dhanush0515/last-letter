@@ -4,6 +4,8 @@ import { addressBudgets, clientAddress, windowBudget } from './limits.js';
 import { validCharacter } from '../src/characters.js';
 import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
+import { createWordHistory } from '../src/word-history.js';
+import { buildWordPool } from '../src/word-pool.js';
 import { CATEGORIES, DIFFICULTIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
 import { ActionError, GRACE, Match, requireAction } from './match.js';
@@ -48,6 +50,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
       }
       const view = {
         code: room.code, lobbyId: room.lobbyId, self: player.id, host: room.host, settings: room.settings, players,
+        eligibleCount: room.pool.words.length, customFallback: room.pool.customFallback,
         customPack: room.customPack ? { name: room.customPack.name, count: room.customPack.words.length, mix: room.customPack.mix } : null,
         match: room.match ? { ...room.match.view(player.id), matchId: room.matchId } : null,
         serverTime: now(),
@@ -105,7 +108,6 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
       room.host = host;
     }
     if (room.match?.tick(time)) room.dirty = true;
-    if (room.match?.previous) room.previous = room.match.previous;
   }
 
   function attach(socket, player) {
@@ -122,7 +124,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
     requireAction(room.players.length >= 2 && room.players.length <= maximum, 'Set the correct player count for this mode.');
     requireAction(room.players.every((player) => player.connected && player.ready), 'All players must be connected and ready.');
     room.matchId = randomUUID();
-    room.match = new Match(room.settings, room.players, now, room.customPack, room.previous);
+    room.match = new Match(room.settings, room.players, now, room.pool, room.history);
   }
 
   function lobby(room) {
@@ -186,7 +188,8 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
             do {
               code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
             } while (rooms.has(code));
-            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time, actions: windowBudget(180, 10_000) };
+            room = { code, lobbyId: randomUUID(), settings, players: [], touched: time,
+              pool: buildWordPool(settings), history: createWordHistory(), actions: windowBudget(180, 10_000) };
             rooms.set(code, room);
           } else {
             requireAction(typeof input.code === 'string' && /^[a-z]{6}$/i.test(input.code), 'Enter a six-letter room code.');
@@ -243,6 +246,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
                 if (JSON.stringify([room.settings, room.customPack]) !== JSON.stringify([settings, customPack])) {
                   room.customPack = customPack;
                   room.settings = settings;
+                  room.pool = buildWordPool(settings, customPack);
                   for (const member of room.players) member.ready = false;
                 }
               }

@@ -1,5 +1,4 @@
 import { revealPositionMatches } from '../src/precision.js';
-import { packEntries } from '../src/packs.js';
 import { validateEntry } from '../src/word-entries.js';
 import { clueFor, secondaryClue } from '../src/clues.js';
 import { randomInt } from 'node:crypto';
@@ -7,7 +6,7 @@ import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
 import { answerKey, wordAnswer } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
-import { DIFFICULTIES, WORD_PACKS, pickFrom } from '../src/words.js';
+import { drawWord } from '../src/word-history.js';
 
 export const GRACE = 90_000;
 const TURN_TIME = 15_000;
@@ -36,16 +35,12 @@ function rank(rows, shared) {
 }
 
 export class Match {
-  constructor(settings, players, now = Date.now, customPack, previous) {
+  constructor(settings, players, now, pool, history) {
     this.settings = { ...settings };
-    const builtIn = WORD_PACKS[settings.category][DIFFICULTIES.indexOf(settings.difficulty)];
-    const custom = packEntries(customPack, settings.difficulty);
-    this.pool = !custom.length ? builtIn : customPack.mix
-      ? [...new Map([...builtIn, ...custom].map((word) => [answerKey(wordAnswer(word)), word])).values()]
-      : custom;
+    this.pool = pool;
+    this.history = history;
     this.players = players;
     this.now = now;
-    this.previous = previous;
     this.number = 0;
     this.roundId = 0;
     this.total = new Map(players.map(({ id }) => [id, 0]));
@@ -90,8 +85,9 @@ export class Match {
 
   prepareReading(time) {
     const { source, lives, clueMode, readingSeconds, mode } = this.settings;
-    const fallback = pickFrom(this.pool, this.previous, secureRandom);
-    this.previous = wordAnswer(fallback);
+    const needsFallback = source === 'computer' ||
+      (mode === 'duel' ? this.words.size < this.players.length : !this.words.has(this.setter));
+    const fallback = needsFallback ? drawWord(this.pool.words, this.history, this.pool.filter, secureRandom) : undefined;
     const sharedAnswer = this.words.get(this.setter) ?? fallback;
     this.spectator = source === 'players' && this.setter !== null && this.words.has(this.setter) ? this.setter : null;
     this.entries = this.players.filter(({ id }) => id !== this.spectator).map((player) => {

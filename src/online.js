@@ -9,6 +9,7 @@ import { CHARACTERS, characterOptions, getCharacter, saveCharacter } from './cha
 import { drawArcade, react } from './art.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { io } from 'socket.io-client';
+import { buildWordPool, poolDescription } from './word-pool.js';
 import { CATEGORIES, DIFFICULTIES } from './words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
@@ -243,6 +244,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Mix with built-in category<select name="mix">${options(['no', 'yes'], state.customPack?.mix ? 'yes' : 'no')}</select></label>` : ''}
         </fieldset>
         ${!host && state.customPack ? `<p>Custom pack: ${escapeHtml(state.customPack.name)} · ${state.customPack.count} entries${state.customPack.mix ? ' + built-in category' : ''}</p>` : ''}
+        <p id="online-pool-count" role="status"></p>
         ${host ? '<button class="online-button" id="save-room-settings" type="submit">Save settings</button>' : ''}
       </form>
       <div class="online-buttons">
@@ -332,6 +334,32 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     updateKeys();
   }
 
+  function updateLobbyPool() {
+    const form = root.querySelector('#online-settings');
+    if (!form) return;
+    const result = form.querySelector('#online-pool-count');
+    if (state.host !== state.self) {
+      result.textContent = poolDescription(state.eligibleCount, state.settings.rounds, state.customFallback);
+      return;
+    }
+    const inputs = new FormData(form);
+    const packId = inputs.get('pack');
+    const category = inputs.get('category');
+    const difficulty = inputs.get('difficulty');
+    const rounds = Number(inputs.get('rounds'));
+    const mix = inputs.get('mix') === 'yes';
+    if (packId === 'current') {
+      result.textContent = category === state.settings.category && difficulty === state.settings.difficulty &&
+        mix === state.customPack.mix
+        ? poolDescription(state.eligibleCount, rounds, state.customFallback)
+        : 'Save settings to check the room pack’s eligible answer count.';
+      return;
+    }
+    const pack = getPacks().find(({ id }) => id === packId);
+    const pool = buildWordPool({ category, difficulty }, pack && { ...pack, mix });
+    result.textContent = poolDescription(pool.words.length, rounds, pool.customFallback);
+  }
+
   function render() {
     const match = state?.match;
     const phaseTitles = { words: 'Secret Word', reading: 'Get Ready', play: 'Online Round', results: 'Round Results', final: 'Match Results' };
@@ -358,6 +386,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     for (const field of root.querySelectorAll('[data-preserve], #online-settings select')) {
       if (formValues.has(field.name)) field.value = formValues.get(field.name);
     }
+    updateLobbyPool();
     if (!same) root.querySelector('h1').focus();
     else if (focusKey) {
       const target = [...root.querySelectorAll('button, input, select')].find((field) =>
@@ -427,6 +456,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   });
 
   root.addEventListener('change', (event) => {
+    if (event.target.form?.id === 'online-settings') updateLobbyPool();
     if (event.target.id !== 'room-character') return;
     saveCharacter(event.target.value);
     send('character', { character: event.target.value });
