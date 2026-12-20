@@ -6,7 +6,8 @@ import { validatePack } from '../src/packs.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { createWordHistory } from '../src/word-history.js';
 import { buildWordPool } from '../src/word-pool.js';
-import { CATEGORIES, DIFFICULTIES } from '../src/words.js';
+import { normalizeWordFilters } from '../src/word-filters.js';
+import { CATEGORIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
 import { ActionError, GRACE, Match, requireAction } from './match.js';
 
@@ -17,20 +18,21 @@ const UNJOINED_IDLE = 120_000;
 const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
-const settingsKeys = new Set(['mode', 'category', 'difficulty', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'categories', 'excludedCategories', 'difficulties', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule']);
 const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
   lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic' };
 
 function settingsFrom(current, input) {
-  const { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule } = { ...current, ...input };
-  requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && CATEGORIES.includes(category) && DIFFICULTIES.includes(difficulty)
+  const { mode, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule } = { ...current, ...input };
+  const filters = normalizeWordFilters(current, input);
+  requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && filters
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
     && ['computer', 'players'].includes(source) && typeof hints === 'boolean'
     && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode)
     && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule), 'Invalid room settings.');
-  return { mode, category, difficulty, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule };
+  return { mode, ...filters, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule };
 }
 
 export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
@@ -120,6 +122,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
   }
 
   function start(room) {
+    requireAction(room.pool.words.length > 0, 'Choose filters with eligible answers.');
     const maximum = room.settings.mode === 'duel' ? 2 : 6;
     requireAction(room.players.length >= 2 && room.players.length <= maximum, 'Set the correct player count for this mode.');
     requireAction(room.players.every((player) => player.connected && player.ready), 'All players must be connected and ready.');

@@ -45,9 +45,10 @@ export function parsePackLine(line) {
 }
 
 export function packEntries(pack, difficulty) {
+  const included = Array.isArray(difficulty) ? difficulty : [difficulty];
   return pack?.words.flatMap((value) => {
     const entry = typeof value === 'string' ? { answer: value } : value;
-    return entry.difficulty && entry.difficulty !== difficulty ? [] : [{ category: pack.name, ...entry }];
+    return entry.difficulty && !included.includes(entry.difficulty) ? [] : [{ category: pack.name, ...entry }];
   }) ?? [];
 }
 

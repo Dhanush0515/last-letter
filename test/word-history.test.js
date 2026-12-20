@@ -43,3 +43,20 @@ test('custom pool replacement and mixing keep difficulty and deduplicate answers
   assert.deepEqual(mixed.words[0], words[0]);
   assert.equal(buildWordPool({ ...settings, difficulty: 'Hard' }, pack).customFallback, true);
 });
+
+test('category and difficulty filters build one distinct eligible pool with exclusions', () => {
+  const combined = buildWordPool({ categories: ['Cricket', 'IPL'], difficulties: ['Easy', 'Hard'] });
+  assert.equal(combined.words.length, 48);
+  assert(combined.words.includes('Batting'));
+  assert(combined.words.includes('Mumbai Indians'));
+  assert(combined.words.includes('Bodyline'));
+  assert(!combined.words.includes('Purple Cap'));
+  const excluded = buildWordPool({ categories: ['Mixed Categories'], excludedCategories: ['IPL'],
+    difficulties: ['Easy', 'Medium', 'Hard', 'Nightmare'] });
+  assert.equal(excluded.words.length, 2150);
+  assert(!excluded.words.includes('Mumbai Indians'));
+  assert.equal(new Set(excluded.words).size, excluded.words.length);
+  const legacy = buildWordPool({ category: 'IPL', difficulty: 'Easy' });
+  assert.equal(legacy.words.length, 12);
+  assert.equal(buildWordPool({ categories: ['IPL'], excludedCategories: ['IPL'], difficulties: ['Easy'] }).words.length, 0);
+});

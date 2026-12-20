@@ -749,3 +749,21 @@ test('shared rooms consume ten words without repetition and retain the cycle thr
   }
   assert.equal(answers.size, 12);
 });
+
+test('host filters validate locally supplied selections and select only eligible answers', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('independent');
+  const [host, guest] = players;
+  await host.reject('settings', { settings: { categories: ['IPL', 'IPL'] } }, /invalid/i);
+  await host.reject('settings', { settings: { categories: ['Unknown'] } }, /invalid/i);
+  await host.reject('settings', { settings: { difficulties: [] } }, /invalid/i);
+  await host.reject('settings', { settings: { categories: ['Cricket'], excludedCategories: ['Cricket'] } }, /invalid/i);
+  await setup(players, { categories: ['Cricket', 'IPL'], excludedCategories: ['Cricket'],
+    difficulties: ['Easy', 'Hard'] }, { holdReading: true });
+  assert.equal(host.state.eligibleCount, 24);
+  assert.deepEqual(guest.state.settings.difficulties, ['Easy', 'Hard']);
+  const entry = [...dictionaryEntries.values()].find(({ riddle }) => riddle === guest.state.match.clue.riddle);
+  assert.equal(entry?.category, 'IPL');
+  assert(['Easy', 'Hard'].includes(entry.difficulty));
+  await host.reject('settings', { settings: { categories: ['Cricket'] } }, /lobby/i);
+});

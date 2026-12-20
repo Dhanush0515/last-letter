@@ -4,6 +4,7 @@
 
 - Added an ordered online keyboard queue and pending-key feedback. Gameplay updates retain active controls and full-word input.
 - Added non-repeating answer rotation, browser-local Solo history and reset, room-level history across rematches, and eligible pool counts and warnings.
+- Added searchable category selection, exclusions, and multiple difficulties with a Mixed shortcut in Solo and the online lobby.
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)
 

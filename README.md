@@ -20,7 +20,7 @@ Stop the developer server before running `npm start` on the same port. Both comm
 
 ## Controls and solo play
 
-Choose a word pack, difficulty, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
+Choose categories, difficulties, a word pack, 4–10 lives, and an optional timer. Type A–Z on a physical keyboard or click or tap the on-screen letters. To guess the full answer, type it into the guess field and press Enter or select **Guess**. Spaces, punctuation, and digits start visible. Incorrect letter and full-word guesses cost one life each. Repeated guesses are free. Full-word guesses ignore punctuation, spaces, case, and diacritics. Use Tab and Shift+Tab to move between controls and Enter or Space to activate a focused button.
 
 You can spend one life per round to reveal a random hidden letter or an available extra clue. Either choice consumes the same allowance, and both require at least two lives. Results show elapsed time, accuracy across unique accepted guesses, and remaining lives. Hints are excluded from accuracy. Replay keeps your settings. Solo draws from unused eligible answers and remembers them in this browser until the pool cycles. Use **Reset solo word history** in Settings to clear the draw history.
 
@@ -47,7 +47,7 @@ In Party games with player-selected words, the setter rotates and spectates thei
 
 ## Word rotation
 
-Setup shows how many distinct answers are eligible. Computer-selected rounds draw without replacement from that pool, then reshuffle on exhaustion. The next cycle avoids using the last answer immediately when the pool has alternatives. Overlapping filters prioritize answers the player or room has yet to see. The host sees a warning when the pool is smaller than the number of rounds.
+Solo and online setup support searchable category groups, Select all, Clear all, and explicit exclusions. Choose one or more difficulties, or use Mixed to select all four. Setup shows how many distinct answers are eligible. Custom pack mixing applies the category filters to the built-in portion and the difficulty filters to both portions. Computer-selected rounds draw without replacement from that pool, then reshuffle on exhaustion. The next cycle avoids using the last answer immediately when the pool has alternatives. Overlapping filters prioritize answers the player or room has yet to see. The host sees a warning when the pool is smaller than the number of rounds.
 
 Solo history is stored in this browser profile. Online history is held by the server for the lifetime of the room, including rematches, reconnects, and host migration. A server restart or room expiry clears online history.
 

@@ -10,7 +10,8 @@ import { drawArcade, react } from './art.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { io } from 'socket.io-client';
 import { buildWordPool, poolDescription } from './word-pool.js';
-import { CATEGORIES, DIFFICULTIES } from './words.js';
+import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
+import { normalizeWordFilters } from './word-filters.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
 
@@ -226,8 +227,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <fieldset class="settings" ${host ? '' : 'disabled'}>
           <legend>Match settings</legend>
           <label>Game mode<select name="mode">${options(Object.keys(MODES), settings.mode, (key) => MODES[key])}</select></label>
-          <label>Category<select name="category">${options(CATEGORIES, settings.category)}</select></label>
-          <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
+          ${wordFilterControls(settings)}
           <label>Wrong-guess limit<select name="lives">${options(LIFE_OPTIONS, settings.lives)}</select></label>
           <label>Round timer<select name="seconds">${options(TIMER_OPTIONS, settings.seconds, (s) => s ? `${s}s` : 'Off')}</select></label>
           <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
@@ -344,19 +344,25 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     }
     const inputs = new FormData(form);
     const packId = inputs.get('pack');
-    const category = inputs.get('category');
-    const difficulty = inputs.get('difficulty');
+    const filters = selectedWordFilters(form);
     const rounds = Number(inputs.get('rounds'));
     const mix = inputs.get('mix') === 'yes';
+    const normalized = normalizeWordFilters(state.settings, filters);
+    const submit = form.querySelector('#save-room-settings');
+    submit.disabled = !normalized;
+    if (!normalized) {
+      result.textContent = poolDescription(0);
+      return;
+    }
     if (packId === 'current') {
-      result.textContent = category === state.settings.category && difficulty === state.settings.difficulty &&
-        mix === state.customPack.mix
+      const matchesSaved = JSON.stringify(normalized) === JSON.stringify(normalizeWordFilters(state.settings));
+      result.textContent = matchesSaved && mix === state.customPack.mix
         ? poolDescription(state.eligibleCount, rounds, state.customFallback)
         : 'Save settings to check the room pack’s eligible answer count.';
       return;
     }
     const pack = getPacks().find(({ id }) => id === packId);
-    const pool = buildWordPool({ category, difficulty }, pack && { ...pack, mix });
+    const pool = buildWordPool(filters, pack && { ...pack, mix });
     result.textContent = poolDescription(pool.words.length, rounds, pool.customFallback);
   }
 
@@ -377,6 +383,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const active = root.contains(oldActive) ? oldActive : null;
     const focusKey = active?.id || active?.name || active?.dataset.online;
     const formValues = same ? new Map([...root.querySelectorAll('[data-preserve], #online-settings select')].map((field) => [field.name, field.value])) : new Map();
+    const oldFilterForm = same ? root.querySelector('#online-settings') : null;
+    const filterDraft = oldFilterForm && state?.host === state?.self ? selectedWordFilters(oldFilterForm) : null;
+    const filterSearch = oldFilterForm?.querySelector('[data-category-search]').value ?? '';
+    const filterOpen = oldFilterForm?.querySelector('details.word-filter-panel').open ?? false;
     const host = state?.host === state?.self;
     root.innerHTML = `<button class="text-button" data-online="leave">← ${state ? 'Leave room' : 'Main menu'}</button>
       ${!state ? entry() : !match ? lobby(host) : ['play', 'reading', 'words'].includes(match.phase) ? gameplay(match) : results(match, host)}
@@ -386,11 +396,27 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     for (const field of root.querySelectorAll('[data-preserve], #online-settings select')) {
       if (formValues.has(field.name)) field.value = formValues.get(field.name);
     }
+    const filterForm = root.querySelector('#online-settings');
+    if (filterForm) {
+      if (filterDraft) {
+        for (const checkbox of filterForm.querySelectorAll('input[type=checkbox][name]')) {
+          checkbox.checked = filterDraft[checkbox.name].includes(checkbox.value);
+        }
+      }
+      bindFilterControls(filterForm);
+      if (filterOpen || filterSearch) {
+        filterForm.querySelector('details.word-filter-panel').open = filterOpen;
+        const search = filterForm.querySelector('[data-category-search]');
+        search.value = filterSearch;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
     updateLobbyPool();
     if (!same) root.querySelector('h1').focus();
     else if (focusKey) {
       const target = [...root.querySelectorAll('button, input, select')].find((field) =>
-        (field.id || field.name || field.dataset.online) === focusKey && field.dataset.letter === active.dataset.letter &&
+        (field.id || field.name || field.dataset.online) === focusKey &&
+        (active.type !== 'checkbox' || field.value === active.value) && field.dataset.letter === active.dataset.letter &&
         field.dataset.player === active.dataset.player && !field.disabled);
       (target ?? root.querySelector('h1')).focus({ preventScroll: true });
       if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
@@ -456,7 +482,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   });
 
   root.addEventListener('change', (event) => {
-    if (event.target.form?.id === 'online-settings') updateLobbyPool();
+    if (event.target.closest('form')?.id === 'online-settings') updateLobbyPool();
     if (event.target.id !== 'room-character') return;
     saveCharacter(event.target.value);
     send('character', { character: event.target.value });
@@ -472,7 +498,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       send(action, { name: data.get('name'), code: data.get('code'), avatar: data.get('avatar'), character: getCharacter(),
         mode: mode === 'duel' ? 'duel' : 'independent' });
     } else if (form.id === 'online-settings') {
-      const settings = Object.fromEntries(data);
+      const settings = { ...Object.fromEntries(data), ...selectedWordFilters(form) };
+      if (!normalizeWordFilters(state.settings, settings)) return;
       for (const key of ['lives', 'seconds', 'rounds', 'readingSeconds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
       const { pack, mix } = settings;

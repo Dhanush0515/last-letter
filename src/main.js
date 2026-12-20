@@ -12,13 +12,15 @@ import { applyDisplay, preferences, updatePreferences } from './preferences.js';
 import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
-import { wordAnswer } from './word-format.js';
+import { answerKey, wordAnswer } from './word-format.js';
 import { openPacks } from './pack-screen.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
 import './style.css';
 import { createRound } from './round.js';
-import { CATEGORIES, DIFFICULTIES } from './words.js';
+import { CATEGORIES } from './words.js';
 import { buildWordPool, poolDescription } from './word-pool.js';
+import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
+import { normalizeWordFilters } from './word-filters.js';
 import { createWordHistory, drawWord, savedWordHistory, WORD_HISTORY_KEY } from './word-history.js';
 import { drawArcade, react } from './art.js';
 
@@ -33,6 +35,7 @@ let soloId;
 let soloCustom;
 let clock;
 let soloAnswer;
+let soloDifficulty;
 let board;
 let reading = false;
 const now = () => performance.now();
@@ -115,8 +118,7 @@ function configure() {
       <h1 class="screen-title" tabindex="-1">SOLO SETUP</h1>
       <form id="setup">
         <div class="settings">
-          <label>Category<select name="category">${options(CATEGORIES, settings.category)}</select></label>
-          <label>Difficulty<select name="difficulty">${options(DIFFICULTIES, settings.difficulty)}</select></label>
+          ${wordFilterControls(settings)}
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
           <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
@@ -129,12 +131,14 @@ function configure() {
       </form>
     </section>`);
   const form = app.querySelector('#setup');
+  bindFilterControls(form);
   const updatePoolCount = () => {
     const choices = new FormData(form);
     const pack = getPacks().find(({ id }) => id === choices.get('pack'));
-    const pool = buildWordPool({ category: choices.get('category'), difficulty: choices.get('difficulty') },
+    const pool = buildWordPool(selectedWordFilters(form),
       pack && { ...pack, mix: choices.has('mix') });
     form.querySelector('#solo-pool-count').textContent = poolDescription(pool.words.length, 1, pool.customFallback);
+    form.querySelector('[type=submit]').disabled = !pool.words.length;
   };
   form.addEventListener('change', updatePoolCount);
   updatePoolCount();
@@ -155,7 +159,7 @@ async function start() {
     return;
   }
   if (!screen?.isConnected) return;
-  const { clueFor, secondaryClue } = clueLibrary;
+  const { clueFor, secondaryClue, dictionaryEntries } = clueLibrary;
   const pack = getPacks().find(({ id }) => id === settings.pack);
   const pool = buildWordPool(settings, pack && { ...pack, mix: settings.mix });
   const history = createWordHistory(readJSON(WORD_HISTORY_KEY));
@@ -166,6 +170,7 @@ async function start() {
   soloId = localId();
   const custom = typeof entry === 'string' ? undefined : entry;
   soloCustom = Boolean(custom);
+  soloDifficulty = custom?.difficulty ?? dictionaryEntries.get(answerKey(soloAnswer))?.difficulty ?? settings.difficulty;
   const clue = clueFor(soloAnswer, custom?.category ?? settings.category, settings.clueMode, custom);
   const secondary = custom ? custom.secondary : secondaryClue(soloAnswer);
   const startedAt = now() + settings.readingSeconds * 1000;
@@ -193,7 +198,7 @@ function beginSolo(clue, secondary, startedAt) {
       <button class="text-button" data-action="menu">← Main menu</button>
       <h1 class="screen-title" tabindex="-1">SOLO ROUND</h1>
       <div class="hud">
-        <span>${settings.difficulty.toUpperCase()}</span>
+        <span>${soloDifficulty.toUpperCase()}</span>
         <span id="lives"></span><span id="timer"></span>
       </div>
       ${clueDisplay(clue)}
@@ -294,7 +299,7 @@ function results(state) {
   playSound(win ? 'victory' : 'defeat');
   const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings),
     fastest: win ? state.elapsed : null, attempts: state.attempts, correct: state.correct,
-    difficulty: settings.difficulty, lives: state.remainingLives, custom: soloCustom });
+    difficulty: soloDifficulty, lives: state.remainingLives, custom: soloCustom });
   show(`
     <section class="panel results">
       <div class="game-art"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
@@ -346,11 +351,12 @@ app.addEventListener('submit', (event) => {
   event.preventDefault();
   const data = new FormData(event.target);
   if (event.target.id === 'setup') {
+    const filters = normalizeWordFilters(settings, selectedWordFilters(event.target));
+    if (!filters) return;
     Object.assign(settings, {
-      category: data.get('category'),
+      ...filters,
       pack: data.get('pack'),
       mix: data.has('mix'),
-      difficulty: data.get('difficulty'),
       lives: Number(data.get('lives')),
       seconds: Number(data.get('seconds')),
       readingSeconds: Number(data.get('readingSeconds')),
