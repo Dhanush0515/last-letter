@@ -18,6 +18,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
   let secondaryRevealed = false;
   let outcome = 'playing';
   let endedAt;
+  let finalWordTried = false;
 
   function finish(result, time = now()) {
     outcome = result;
@@ -103,6 +104,19 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     };
   }
 
+  function tryFinalWord(value, time = now()) {
+    if (finalWordTried || outcome !== 'lost' || time >= deadline) return 'ended';
+    finalWordTried = true;
+    const solved = answerKey(value) === solutionKey;
+    attempts++;
+    if (solved) {
+      correct++;
+      for (const letter of solution) if (isLetter(letter)) letters.set(letter, 'correct');
+    }
+    finish(solved ? 'won' : 'lost', time);
+    return solved ? 'correct' : 'incorrect';
+  }
+
   function revealFreeLetter(time = now(), chosen) {
     expire(time);
     if (outcome !== 'playing') return false;
@@ -130,5 +144,5 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
   }
 
   return { apply, snapshot, hasHiddenLetter: (letter) => missingLetters().includes(letter),
-    revealFreeLetter, restoreLife, extendTimer };
+    revealFreeLetter, restoreLife, extendTimer, tryFinalWord };
 }

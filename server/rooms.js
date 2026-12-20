@@ -20,14 +20,14 @@ const UNJOINED_IDLE = 120_000;
 const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
-const settingsKeys = new Set(['mode', 'category', 'difficulty', 'categories', 'excludedCategories', 'difficulties', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule', 'streaks', 'powerLimit', 'powerTypes', 'chaosLimit', 'chaosTypes']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'categories', 'excludedCategories', 'difficulties', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule', 'streaks', 'powerLimit', 'powerTypes', 'chaosLimit', 'chaosTypes', 'secondChance']);
 const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
-  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic', streaks: false, powerLimit: 0, powerTypes: [], chaosLimit: 0, chaosTypes: [] };
+  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic', streaks: false, powerLimit: 0, powerTypes: [], chaosLimit: 0, chaosTypes: [], secondChance: false };
 
 function settingsFrom(current, input) {
-  const { mode, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, chaosLimit } = { ...current, ...input };
+  const { mode, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, chaosLimit, secondChance } = { ...current, ...input };
   const filters = normalizeWordFilters(current, input);
   const powerTypes = Object.hasOwn(input, 'powerTypes') ? input.powerTypes : powerLimit ? current.powerTypes : [];
   const chaosTypes = Object.hasOwn(input, 'chaosTypes') ? input.chaosTypes : chaosLimit ? current.chaosTypes : [];
@@ -42,8 +42,8 @@ function settingsFrom(current, input) {
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
     && ['computer', 'players'].includes(source) && typeof hints === 'boolean'
     && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode)
-    && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule) && typeof streaks === 'boolean', 'Invalid room settings.');
-  return { mode, ...filters, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, powerTypes, chaosLimit, chaosTypes };
+    && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule) && typeof streaks === 'boolean' && typeof secondChance === 'boolean', 'Invalid room settings.');
+  return { mode, ...filters, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, powerTypes, chaosLimit, chaosTypes, secondChance };
 }
 
 export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
@@ -235,6 +235,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
           let precisionCount;
           let streakBonus;
           let protectedMiss;
+          let finalAttempt;
           switch (action) {
             case 'leave':
               if (!match) remove(room, player);
@@ -314,7 +315,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               {
                 const result = match.guess(player.id, input, time);
                 if (typeof result === 'string') feedback = result;
-                else ({ feedback, precisionCount, streakBonus, protectedMiss } = result);
+                else ({ feedback, precisionCount, streakBonus, protectedMiss, finalAttempt } = result);
               }
               break;
             case 'power':
@@ -339,7 +340,7 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
               throw new ActionError('Unknown action.');
           }
           if (!['repeat', 'unavailable', 'ended'].includes(feedback)) room.dirty = true;
-          ack({ ok: true, feedback, precisionCount, streakBonus, protectedMiss });
+          ack({ ok: true, feedback, precisionCount, streakBonus, protectedMiss, finalAttempt });
         }
         room.touched = time;
         maintain(room);

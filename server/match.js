@@ -13,6 +13,7 @@ import { drawWord } from '../src/word-history.js';
 
 export const GRACE = 90_000;
 const TURN_TIME = 15_000;
+const SECOND_CHANCE_TIME = 8_000;
 const WORD_TIME = 60_000;
 const UNTIMED_ROUND_LIMIT = 15 * 60;
 const alphabet = /^[A-Z]$/;
@@ -116,7 +117,7 @@ export class Match {
       const clue = clueFor(answer, custom?.category ?? this.settings.category, clueMode, custom);
       return {
         player, answer, clue, secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
-        lives, maximumLives: lives, powerUsed: false, shield: false, safetyNet: effect === 'shield', points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
+        lives, maximumLives: lives, powerUsed: false, secondChanceAt: null, secondChanceUsed: false, shield: false, safetyNet: effect === 'shield', points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.words.clear();
@@ -189,7 +190,7 @@ export class Match {
   }
 
   canUsePower(id, entry, time) {
-    if (this.phase !== 'play' || !entry || entry.forfeited || entry.powerUsed) return false;
+    if (this.phase !== 'play' || !entry || entry.forfeited || entry.powerUsed || entry.secondChanceAt) return false;
     if (entry.engine && entry.engine.snapshot(time).outcome !== 'playing') return false;
     if (this.shared && !entry.lives) return false;
     return this.settings.mode !== 'turn' || this.turn === id;
@@ -241,6 +242,38 @@ export class Match {
     this.checkEnd(time);
   }
 
+  offerSecondChance(entry, time) {
+    if (!this.settings.secondChance || entry.secondChanceUsed || entry.secondChanceAt) return;
+    if (this.shared && !this.sharedTiles().includes(null)) return;
+    const actingWindow = this.settings.mode === 'turn' ? this.turnDeadline : Infinity;
+    const expires = Math.min(time + SECOND_CHANCE_TIME, entry.deadline, actingWindow);
+    if (expires <= time) return;
+    entry.secondChanceUsed = true;
+    entry.secondChanceAt = expires;
+  }
+
+  finalWord(entry, value, time) {
+    entry.secondChanceAt = null;
+    let feedback;
+    if (entry.engine) {
+      feedback = entry.engine.tryFinalWord(value, time);
+    } else {
+      const solved = answerKey(this.answer) === answerKey(value);
+      entry.attempts++;
+      if (solved) {
+        const hidden = this.hiddenSharedLetters();
+        for (const letter of hidden) this.revealed.set(letter, 'correct');
+        entry.solvedAt = (time - this.startedAt) / 1000;
+        entry.correct++;
+        entry.points += hidden.length * 100 + 300;
+      }
+      feedback = solved ? 'correct' : 'incorrect';
+    }
+    this.checkEnd(time);
+    if (this.phase === 'play' && this.settings.mode === 'turn') this.advanceTurn(time);
+    return { feedback, finalAttempt: true };
+  }
+
   guess(id, { kind, value, roundId, turnVersion }, time = this.now()) {
     this.tick(time);
     requireAction(roundId === this.roundId, 'That round is closed.');
@@ -249,6 +282,7 @@ export class Match {
     const entry = this.entries.find(({ player }) => player.id === id);
     requireAction(entry && !entry.forfeited, 'You are spectating this round.');
     requireAction(['letter', 'word', 'hint'].includes(kind), 'Invalid guess.');
+    if (entry.secondChanceAt) requireAction(kind === 'word', 'Second Chance accepts one full-word guess only.');
     if (kind !== 'hint') {
       requireAction(typeof value === 'string' && value.length <= 100 && answerKey(value), 'Enter a guess.');
       value = value.toUpperCase().trim();
@@ -258,6 +292,12 @@ export class Match {
       value ??= 'letter';
       requireAction(value === 'letter' || value === 'clue', 'Invalid hint choice.');
     }
+    if (entry.secondChanceAt) {
+      if (this.settings.mode === 'turn') {
+        requireAction(id === this.turn && this.turnVersion === turnVersion, 'Wait for your turn.');
+      }
+      return this.finalWord(entry, value, time);
+    }
     if (!this.shared) {
       const reveals = Boolean(entry.streak) && kind === 'letter' && entry.engine.hasHiddenLetter(value);
       let protectedMiss = false;
@@ -265,6 +305,7 @@ export class Match {
         ? () => { protectedMiss = this.consumeProtection(entry); return protectedMiss; } : undefined);
       const feedback = typeof outcome === 'string' ? outcome : outcome.feedback;
       const streakBonus = updateStreak(entry.streak, feedback, reveals);
+      if (feedback === 'incorrect' && entry.engine.snapshot(time).outcome === 'lost') this.offerSecondChance(entry, time);
       this.checkEnd(time);
       if (protectedMiss) return { feedback, protectedMiss, precisionCount: outcome.precisionCount };
       return streakBonus ? { feedback, streakBonus } : outcome;
@@ -309,8 +350,9 @@ export class Match {
     }
     const result = typeof feedback === 'string' ? feedback : feedback.feedback;
     const streakBonus = updateStreak(entry.streak, result, kind === 'letter' && hidden.includes(value));
+    if (result === 'incorrect' && !entry.lives) this.offerSecondChance(entry, time);
     this.checkEnd(time);
-    if (this.phase === 'play') this.advanceTurn(time);
+    if (this.phase === 'play' && !entry.secondChanceAt) this.advanceTurn(time);
     if (protectedMiss) return { feedback: result, protectedMiss, precisionCount: feedback.precisionCount };
     return streakBonus ? { feedback: result, streakBonus } : feedback;
   }
@@ -327,6 +369,11 @@ export class Match {
     }
     if (this.phase !== 'play') return false;
     for (const entry of this.entries) {
+      if (entry.secondChanceAt && time >= entry.secondChanceAt) {
+        entry.secondChanceAt = null;
+        changed = true;
+        if (this.settings.mode === 'turn' && this.turn === entry.player.id) this.advanceTurn(time);
+      }
       const forfeitsAt = entry.player.disconnectedAt + GRACE;
       if (!entry.forfeited && !entry.player.connected && time >= forfeitsAt && forfeitsAt < this.deadline &&
           (!entry.engine || entry.engine.snapshot(forfeitsAt).outcome === 'playing')) {
@@ -340,6 +387,7 @@ export class Match {
     }
     if (this.settings.mode !== 'turn') return changed;
     const acting = this.entries.find(({ player }) => player.id === this.turn);
+    if (acting?.secondChanceAt) return changed;
     if (acting?.player.connected && time >= this.turnDeadline) {
       acting.lives--;
       this.checkEnd(time);
@@ -364,8 +412,8 @@ export class Match {
     const timedOut = time >= this.deadline;
     if (this.shared) {
       const solved = !this.sharedTiles().includes(null);
-      if (!solved && !timedOut && this.entries.some((entry) => entry.lives && !entry.forfeited)) return;
-    } else if (!timedOut && this.entries.some((entry) => !entry.forfeited && entry.engine.snapshot(time).outcome === 'playing')) return;
+      if (!solved && !timedOut && this.entries.some((entry) => !entry.forfeited && (entry.lives || entry.secondChanceAt))) return;
+    } else if (!timedOut && this.entries.some((entry) => !entry.forfeited && (entry.secondChanceAt || entry.engine.snapshot(time).outcome === 'playing'))) return;
 
     const multiplier = this.chaos?.type === 'double' ? 2 : 1;
     const scoring = { lives: this.roundLives, seconds: this.roundSeconds };
@@ -388,7 +436,7 @@ export class Match {
       if (entry.solvedAt !== null) stats.fastest = Math.min(stats.fastest ?? Infinity, entry.solvedAt);
       return { id: player.id, answer, remainingLives: entry.lives, points: multiplier * entry.points + (entry.streak?.points ?? 0),
         accuracy: entry.attempts ? Math.round(100 * entry.correct / entry.attempts) : null,
-        outcome: forfeited ? 'forfeit' : entry.lives === 0 ? 'eliminated' : timedOut ? 'timeout' : 'finished' };
+        outcome: forfeited ? 'forfeit' : entry.lives === 0 && entry.solvedAt === null ? 'eliminated' : timedOut ? 'timeout' : 'finished' };
     });
     for (const row of rows) this.total.set(row.id, this.total.get(row.id) + row.points);
     this.report = rank(rows, this.shared);
@@ -425,19 +473,21 @@ export class Match {
       return { ...base, deadline: this.readingDeadline, clue, canGuess: false, hint: false };
     }
     const state = entry?.engine?.snapshot();
-    const spectator = !entry || entry.forfeited || (this.shared && entry.lives === 0);
+    const secondChance = entry?.secondChanceAt ? { deadline: entry.secondChanceAt } : null;
+    const spectator = !entry || entry.forfeited || (!secondChance &&
+      (this.shared ? entry.lives === 0 : state.outcome === 'lost' || state.outcome === 'timeout'));
     const letters = state?.letters ?? Object.fromEntries(this.revealed);
     if (this.shared && entry) {
       for (const miss of entry.misses) if (miss.startsWith('letter:')) letters[miss.slice(7)] = 'incorrect';
     }
     return {
       ...base, clue, startedAt: this.startedAt, deadline: this.roundSeconds ? entry?.deadline ?? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
-      turnVersion: this.turnVersion, tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
+      turnVersion: this.turnVersion, ...(secondChance ? { secondChance } : {}), tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
       precisionPositions: this.shared
         ? [...this.precisionPositions].filter((index) => !this.revealed.has(this.answer.toUpperCase()[index]))
         : state?.precisionPositions ?? [],
-      letters, canGuess: !spectator && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
-        : state.outcome === 'playing'), hint: this.settings.hints && !spectator &&
+      letters, canGuess: !spectator && !secondChance && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
+        : state.outcome === 'playing'), hint: this.settings.hints && !spectator && !secondChance &&
           (this.shared ? !entry.hintUsed && entry.lives > 1 : state.hintAvailable),
       ...(entry?.streak ? { streak: entry.streak.length } : {}),
       extraClueAvailable: Boolean(entry?.secondary),
@@ -446,7 +496,7 @@ export class Match {
         const current = item.engine?.snapshot();
         return { id: item.player.id, lives: current?.remainingLives ?? item.lives, points: item.points * (this.chaos?.type === 'double' ? 2 : 1) + (item.streak?.points ?? 0),
           revealed: current?.tiles.filter((tile) => tile && alphabet.test(tile)).length,
-          outcome: item.forfeited ? 'forfeit' : current?.outcome ?? (item.lives ? 'playing' : 'eliminated') };
+          outcome: item.forfeited ? 'forfeit' : item.secondChanceAt ? 'second chance' : current?.outcome ?? (item.lives ? 'playing' : 'eliminated') };
       }),
     };
   }

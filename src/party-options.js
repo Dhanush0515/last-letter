@@ -39,3 +39,18 @@ export function chaosRestriction(type, settings) {
   if (type === 'lucky' && !luckyEffects(settings).length) return 'Requires an enabled, compatible power-up type.';
   return '';
 }
+
+export const PARTY_PRESETS = {
+  casual: {
+    name: 'Casual', lives: 8, seconds: 120, difficulties: ['Easy', 'Medium'], clueMode: 'both',
+    guessRule: 'precision', powerLimit: 3, secondChance: true, streaks: true,
+  },
+  competitive: {
+    name: 'Competitive', lives: 6, seconds: 90, difficulties: ['Medium', 'Hard'], clueMode: 'both',
+    guessRule: 'classic', powerLimit: 0, secondChance: false, streaks: true,
+  },
+  hardcore: {
+    name: 'Hardcore', lives: 4, seconds: 60, difficulties: ['Hard', 'Nightmare'], clueMode: 'riddle',
+    guessRule: 'classic', powerLimit: 0, secondChance: false, streaks: true,
+  },
+};

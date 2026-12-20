@@ -10,9 +10,9 @@ import { drawArcade, react } from './art.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
 import { io } from 'socket.io-client';
 import { buildWordPool, poolDescription } from './word-pool.js';
-import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
+import { bindFilterControls, refreshFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
 import { normalizeWordFilters } from './word-filters.js';
-import { CHAOS_MODIFIERS, OPTION_LIMITS, POWER_UPS, chaosRestriction, powerRestriction } from './party-options.js';
+import { CHAOS_MODIFIERS, OPTION_LIMITS, PARTY_PRESETS, POWER_UPS, chaosRestriction, powerRestriction } from './party-options.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
 
@@ -108,7 +108,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       else if (response.feedback) {
         if (response.streakBonus) playSound('streak');
         else if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
-        message(response.protectedMiss ? response.precisionCount
+        message(response.finalAttempt ? response.feedback === 'correct' ? 'Correct final guess!' : 'Final guess missed.'
+          : response.protectedMiss ? response.precisionCount
           ? `Incorrect guess! ${response.precisionCount} positions revealed. Protection saved a life.`
           : 'Incorrect guess. Protection saved a life.' : response.streakBonus ? `Streak bonus · +${response.streakBonus} points!`
           : response.precisionCount ? precisionFeedback(response.precisionCount) : messages[response.feedback] ?? '');
@@ -232,6 +233,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       <form id="online-settings">
         <fieldset class="settings" ${host ? '' : 'disabled'}>
           <legend>Match settings</legend>
+          <label>Preset<select data-party-preset>
+            <option value="">Custom</option>
+            ${Object.entries(PARTY_PRESETS).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join('')}
+          </select></label>
           <label>Game mode<select name="mode">${options(Object.keys(MODES), settings.mode, (key) => MODES[key])}</select></label>
           ${wordFilterControls(settings)}
           <label>Wrong-guess limit<select name="lives">${options(LIFE_OPTIONS, settings.lives)}</select></label>
@@ -243,6 +248,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
           ${powerSettings(settings)}
           ${chaosSettings(settings)}
+          <label>Second Chance<select name="secondChance">${options(['on', 'off'], settings.secondChance ? 'on' : 'off')}</select></label>
           <label>Streak scoring<select name="streaks">${options(['on', 'off'], settings.streaks ? 'on' : 'off')}</select></label>
           <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
           ${host ? `<label>Custom word pack<select name="pack">
@@ -364,14 +370,17 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? (match.precisionPositions.includes(index) ? 'precision' : 'punctuation')}">${escapeHtml(tile)}</span>`)
       .join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
     const disabled = !match.canGuess;
+    const wordDisabled = disabled && !match.secondChance;
     const turn = match.turn === state.self ? 'Your turn' : match.turn ? `${playerName(match.turn)}’s turn` : '';
     return `${heading}${cards(match)}${chaosAnnouncement(match)}
       <div class="hud"><span>${MODES[state.settings.mode]}</span>
         <span>${turn}${match.turnDeadline ? ` · <strong data-deadline="${match.turnDeadline}"></strong>` : ''}</span>
         <span>${match.deadline ? `Round <strong data-round-clock data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
       </div>
-      <p id="online-round-notice" ${match.spectator ? 'class="spectator"' : !match.canGuess && !turn ? '' : 'hidden'}>
+      <p id="online-round-notice" ${match.spectator ? 'class="spectator"' : !match.canGuess && !turn && !match.secondChance ? '' : 'hidden'}>
         ${match.spectator ? 'Spectating this round' : 'Waiting for the other players.'}</p>
+      <p id="online-second-chance" class="chaos-announcement" ${match.secondChance ? '' : 'hidden'}>
+        ${match.secondChance ? `<strong>Second Chance</strong> · One full-word guess in <strong data-deadline="${match.secondChance.deadline}"></strong>` : ''}</p>
       ${clueDisplay(match.clue)}
       <div class="game-art online-stage"><canvas width="92" height="74" aria-hidden="true"></canvas></div>
       <div class="word" role="img" aria-label="${escapeHtml(match.tiles.map((tile) => tile ?? 'blank').join(' '))}">${board}</div>
@@ -380,8 +389,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           data-status="${match.letters[letter] ?? ''}">${letter}</button>`).join('')}</div>`).join('')}</div>
       <div class="game-actions"><form id="online-guess">
         <label class="visually-hidden" for="online-word">Full word guess</label>
-        <input id="online-word" data-preserve name="value" required maxlength="100" placeholder="Guess the word" autocomplete="off" ${disabled ? 'disabled' : ''}>
-        <button id="online-guess-submit" ${disabled ? 'disabled' : ''}>GUESS</button>
+        <input id="online-word" data-preserve name="value" required maxlength="100" placeholder="Guess the word" autocomplete="off" ${wordDisabled ? 'disabled' : ''}>
+        <button id="online-guess-submit" ${wordDisabled ? 'disabled' : ''}>${match.secondChance ? 'FINAL GUESS' : 'GUESS'}</button>
       </form>
       <button id="online-extra-hint" data-online="hint" data-hint="clue" ${disabled || !match.hint || !match.extraClueAvailable ? 'disabled' : ''}>EXTRA CLUE · −1 LIFE</button>
       <button id="online-letter-hint" data-online="hint" data-hint="letter" ${disabled || !match.hint ? 'disabled' : ''}>REVEAL LETTER · −1 LIFE</button></div>
@@ -413,7 +422,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     // Keep the keyboard, input, clue control, feedback region and artwork mounted.
     const view = document.createElement('template');
     view.innerHTML = gameplay(match);
-    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary', '#online-powers']) {
+    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary', '#online-powers', '#online-second-chance']) {
       const current = root.querySelector(selector);
       const next = view.content.querySelector(selector);
       const label = next.getAttribute('aria-label');
@@ -425,7 +434,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       if (selector === '.hud') current.dataset.source = next.innerHTML;
     }
     for (const selector of ['#online-word', '#online-guess-submit', '#online-extra-hint', '#online-letter-hint']) {
-      root.querySelector(selector).disabled = view.content.querySelector(selector).disabled;
+      const control = root.querySelector(selector);
+      const next = view.content.querySelector(selector);
+      control.disabled = next.disabled;
+      if (selector === '#online-guess-submit' && control.textContent !== next.textContent) control.textContent = next.textContent;
     }
     updateKeys();
   }
@@ -597,9 +609,25 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     else send(action);
   });
 
+  function applyPartyPreset(form, preset) {
+    const { difficulties, secondChance, streaks, name, ...values } = preset;
+    for (const [field, value] of Object.entries(values)) form.elements[field].value = String(value);
+    form.elements.secondChance.value = secondChance ? 'on' : 'off';
+    form.elements.streaks.value = streaks ? 'on' : 'off';
+    form.elements.chaosLimit.value = '0';
+    for (const input of form.querySelectorAll('[name=difficulties]')) input.checked = difficulties.includes(input.value);
+    for (const input of form.querySelectorAll('[name=powerTypes]')) input.checked = preset.powerLimit > 0;
+    refreshFilterControls(form);
+    message(`${name} preset applied. You can edit the settings before saving.`);
+  }
+
   root.addEventListener('change', (event) => {
-    if (event.target.closest('form')?.id === 'online-settings') {
-      syncPartySettings(event.target.closest('form'));
+    const form = event.target.closest('form');
+    if (form?.id === 'online-settings') {
+      const preset = event.target.matches('[data-party-preset]') && PARTY_PRESETS[event.target.value];
+      if (preset) applyPartyPreset(form, preset);
+      else if (!event.target.matches('[data-party-preset]')) form.querySelector('[data-party-preset]').value = '';
+      syncPartySettings(form);
       updateLobbyPool();
     }
     if (event.target.id !== 'room-character') return;
@@ -622,6 +650,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       for (const key of ['lives', 'seconds', 'rounds', 'readingSeconds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
       settings.streaks = settings.streaks === 'on';
+      settings.secondChance = settings.secondChance === 'on';
       settings.powerLimit = Number(settings.powerLimit);
       settings.powerTypes = data.getAll('powerTypes');
       settings.chaosLimit = Number(settings.chaosLimit);

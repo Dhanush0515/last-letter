@@ -980,3 +980,71 @@ test('Double Trouble doubles base points and adds manual streak bonuses once', a
   const view = await guest.until(({ match }) => match.phase === 'final');
   assert.equal(view.match.report.find(({ id }) => id === view.self).points, 1850);
 });
+
+test('independent Second Chance survives reconnect and a correct final guess scores at zero lives', async (t) => {
+  const { room, setup, client } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { rounds: 1, category: 'IPL', difficulty: 'Easy', lives: 4, secondChance: true,
+    seconds: 30, guessRule: 'precision', powerLimit: 1, powerTypes: ['shield'] }, { loadouts: [['shield'], []] });
+  const chosen = [...dictionaryEntries.values()].find(({ riddle }) => riddle === host.state.match.clue.riddle);
+  for (const value of ['XQQQ1', 'XQQQ2', 'XQQQ3', 'XQQQ4']) await host.ok('guess', { kind: 'word', value });
+  const initial = await host.until(({ match }) => Boolean(match.secondChance));
+  assert.equal(initial.match.canGuess, false);
+  assert.equal(initial.match.hint, false);
+  const resumed = await client();
+  await resumed.ok('resume', { token: host.token });
+  await resumed.until(({ match }) => match?.secondChance?.deadline === initial.match.secondChance.deadline);
+  await resumed.reject('guess', { kind: 'letter', value: 'A' }, /full-word/i);
+  await resumed.reject('guess', { kind: 'hint', value: 'letter' }, /full-word/i);
+  await resumed.reject('power', { power: 'shield' }, /power-up/i);
+  assert.equal((await resumed.ok('guess', { kind: 'word', value: chosen.answer })).feedback, 'correct');
+  await guest.ok('guess', { kind: 'word', value: chosen.answer });
+  const end = await resumed.until(({ match }) => match.phase === 'final');
+  const own = end.match.report.find(({ id }) => id === end.self);
+  assert.equal(own.remainingLives, 0);
+  assert.equal(own.outcome, 'won');
+  assert.equal(own.points, independentScore(own, { lives: 4, seconds: 30 }));
+});
+
+test('shared Second Chance is private to the eligible player and never grants Precision positions on a miss', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared', 3);
+  const [host, guest, other] = players;
+  await setup(players, { source: 'players', rounds: 1, lives: 4, secondChance: true, guessRule: 'precision' });
+  await host.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  for (const value of ['Q', 'X', 'Z', 'J']) await guest.ok('guess', { kind: 'letter', value });
+  await guest.until(({ match }) => match.secondChance);
+  assert.equal(other.state.match.secondChance, undefined);
+  const attempt = await guest.ok('guess', { kind: 'word', value: 'Landers' });
+  assert.equal(attempt.feedback, 'incorrect');
+  assert.equal(attempt.precisionCount, undefined);
+  await guest.until(({ match }) => match.spectator);
+  assert(guest.state.match.tiles.every((tile) => tile === null));
+  await guest.reject('guess', { kind: 'word', value: 'Lantern' }, /spectating/i);
+});
+
+test('turn-based Second Chance cannot extend the turn deadline and expiry passes the turn', async (t) => {
+  const { room, setup, finishReading, advance } = await arcade(t);
+  const players = await room('turn', 3);
+  const [setter, first, second] = players;
+  await setup(players, { source: 'players', rounds: 1, lives: 4, secondChance: true, seconds: 90 });
+  await setter.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  for (const [value, response] of [['Q', 'L'], ['X', 'A'], ['Z', 'N']]) {
+    await first.until(({ match }) => match.canGuess);
+    await first.ok('guess', { kind: 'letter', value });
+    await second.until(({ match }) => match.canGuess);
+    await second.ok('guess', { kind: 'letter', value: response });
+  }
+  const turn = await first.until(({ match }) => match.canGuess);
+  advance(13_000);
+  await first.ok('guess', { kind: 'letter', value: 'J' });
+  const chance = await first.until(({ match }) => match.secondChance);
+  assert.equal(chance.match.secondChance.deadline, turn.match.turnDeadline);
+  await second.reject('guess', { kind: 'word', value: 'Lantern' }, /turn/i);
+  advance(2000);
+  await second.until(({ match }) => match.canGuess);
+  await first.until(({ match }) => match.spectator);
+});

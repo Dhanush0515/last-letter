@@ -8,6 +8,7 @@
 - Added optional correct-letter streak scoring in Solo and online modes.
 - Added private pre-match power-up loadouts with single-use inventory, one activation per round, and fresh selections on rematch.
 - Added six optional Chaos modifiers scheduled privately on distinct rounds and announced during reading.
+- Added editable Casual, Competitive, and Hardcore presets and an optional one-guess Second Chance.
 - Rebalanced 424 existing difficulty assignments and clarified selected clues while retaining the complete catalog.
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)

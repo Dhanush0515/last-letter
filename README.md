@@ -51,6 +51,12 @@ Solo and online setup support searchable category groups, Select all, Clear all,
 
 Solo history is stored in this browser profile. Online history is held by the server for the lifetime of the room, including rematches, reconnects, and host migration. A server restart or room expiry clears online history.
 
+## Presets and Second Chance
+
+Casual, Competitive, and Hardcore fill in the host’s lobby settings. Edit any field before saving. Custom uses the current settings as entered. Casual enables optional perks including a three-slot loadout, while Competitive and Hardcore default to power-ups and Chaos off.
+
+Second Chance offers one full-word attempt after an accepted incorrect guess costs the player their last life. It lasts up to eight seconds and ends by the existing round deadline. A turn-based attempt also ends by the current turn deadline. Missing a whole turn offers no extra decision time. The final attempt uses zero lives for scoring and grants no partial reveals. Letter guesses, hints, and power-ups are unavailable during it.
+
 ## Personal power-ups
 
 Online hosts can allow up to three single-use power-ups per player and choose which types are offered. Each player confirms their own loadout before the match. Unused powers carry into later rounds, and each player can activate at most one per round. A rematch with power-ups returns to loadout selection. Other players receive remaining counts only.
