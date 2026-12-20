@@ -1,3 +1,4 @@
+import { internet } from './dictionary/internet.js';
 import { general } from './dictionary/general.js';
 import { popular } from './dictionary/popular.js';
 import { interests } from './dictionary/interests.js';
@@ -32,7 +33,7 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const [category, levels] of Object.entries({ ...cricket, ...india, ...interests, ...popular, ...general })) {
+for (const [category, levels] of Object.entries({ ...cricket, ...india, ...interests, ...popular, ...general, ...internet })) {
   named[category] = levels.map((level) => level.split('|').map((answer) => {
     const word = formatWord(answer);
     const key = answerKey(word);

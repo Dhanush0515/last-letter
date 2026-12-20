@@ -1,4 +1,7 @@
 export const additionalMemberships = {
+  'Gaming Characters': ['Mario', 'Sonic', 'Kirby', 'Pac-Man', 'Pikachu'],
+  'Popular TV & Netflix Shows': ['Stranger Things', 'Friends', 'The Office', 'The Crown', 'Reservation Dogs', 'Gravity Falls', 'Ted Lasso',
+    'Better Call Saul', 'The Good Place', 'Black Mirror'],
   Celebrities: ['Taylor Swift', 'Beyonce', 'Adele', 'Billie Eilish', 'Freddie Mercury', 'Lionel Messi', 'Virat Kohli', 'Rajkumar'],
   Professions: ['Coach', 'Producer', 'Guide', 'Rigger'],
   'Technology & Gadgets': ['Laptop', 'Webcam', 'Router', 'Keyboard', 'Microphone', 'Flash Drive', 'Tablet', 'Bluetooth'],

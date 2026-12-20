@@ -10,6 +10,7 @@ const preferredGroups = {
   'Special interests': ['Football', 'Automobiles & Motorsport', 'Computers & Programming', 'Brands & Logos', 'Everyday Objects'],
   'Fiction and fandom': ['Marvel & DC', 'Pokemon', 'Mythical Creatures'],
   'People and places': ['Music & Artists', 'Professions', 'Countries & Capitals', 'Celebrities', 'Technology & Gadgets'],
+  'Internet and entertainment': ['Gen Z Slang', 'Social Media', 'YouTubers & Streamers', 'Gaming Characters', 'Popular TV & Netflix Shows'],
   'Science and sports': ['Animals', 'Science and Technology', 'Sports', 'Cricket', 'IPL'],
 };
 const other = NAMED_CATEGORIES.filter((name) => !Object.values(preferredGroups).flat().includes(name));

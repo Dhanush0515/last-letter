@@ -14,6 +14,7 @@
 - Added 96 complete pairs for Football, Automobiles & Motorsport, and Computers & Programming.
 - Added 100 complete pairs in Marvel & DC, Brands & Logos, Pokemon, Everyday Objects, and Mythical Creatures.
 - Added 100 complete pairs in Music & Artists, Professions, Countries & Capitals, Celebrities, and Technology & Gadgets.
+- Added 100 complete pairs for Gen Z Slang, Social Media, YouTubers & Streamers, Gaming Characters, and Popular TV & Netflix Shows.
 - Rebalanced 424 existing difficulty assignments and clarified selected clues while retaining the complete catalog.
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)
