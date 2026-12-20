@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { WORD_PACKS } from '../src/words.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.LAST_LETTER_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -25,7 +26,8 @@ try {
   await page.locator('[name=categories][value="Karnataka Special"]').tap();
   await page.locator('[name=difficulties][value="Medium"]').tap();
   await page.locator('[name=difficulties][value="Easy"]').tap();
-  await page.getByText('4 eligible answers.').waitFor();
+  const easy = WORD_PACKS['Karnataka Special'][0].length;
+  await page.getByText(`${easy} eligible answers.`).waitFor();
   await page.locator('[name=readingSeconds]').selectOption('5');
   assert.equal(batches.size, 0);
   await page.getByRole('button', { name: 'START ROUND' }).tap();

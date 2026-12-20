@@ -1,3 +1,5 @@
+import { indiaVariety } from './india-variety.js';
+
 export const additionalMemberships = {
   'Indian Content Creators': ['Yashraj Mukhate', 'Dhinchak Pooja'],
   'Fast Food & Snacks': ['Popcorn', 'Pretzel', 'Samosa', 'Pani Puri', 'Sfenj', 'Burrito', 'Banh Mi', 'Pupusa'],
@@ -42,16 +44,22 @@ export const additionalMemberships = {
     'KGF Chapter 1', '777 Charlie', 'Kirik Party', 'Mungaru Male', 'Ugramm', 'Ulidavaru Kandanthe',
     'Garuda Gamana Vrishabha Vahana', 'Dia', 'Samskara', 'Tabarana Kathe', 'Ondu Motteya Kathe',
     'Bell Bottom', 'Chomana Dudi', 'Dweepa', 'Gulabi Talkies', 'Thaayi Saheba',
+    ...indiaVariety['Kannada Cinema'].flatMap((level) => level.split('|')),
   ],
   'Kannada Cinema': ['Kantara', 'Lucia', 'Ghatashraddha', 'Rajkumar'],
   'Indian History': ['Dholavira', 'Kittur Chennamma', 'Rani Abbakka', 'Vijayanagara Empire', 'Mahatma Gandhi'],
-  'Indian Geography': ['Jog Falls', 'Udupi', 'Belur'],
-  'Indian Cuisine': ['Mysore Pak', 'Bisi Bele Bath'],
-  'Indian Culture & Festivals': ['Yakshagana', 'Kasuti', 'Channapatna Toys'],
-  'Karnataka Special': ['Akki Roti', 'Vijayanagara Empire', 'Kantara'],
+  'Indian Geography': ['Jog Falls', 'Udupi', 'Belur', 'Nandi Hills', 'Coorg', 'Mangaluru', 'Badami', 'Pattadakal', 'Gokarna', 'Shivanasamudra Falls', 'Sannati'],
+  'Indian Cuisine': ['Mysore Pak', 'Bisi Bele Bath', 'Pakora', 'Vada Pav', 'Kachori', 'Pav Bhaji', 'Poha'],
+  'Indian Culture & Festivals': ['Yakshagana', 'Kasuti', 'Channapatna Toys', 'Kambala', 'Dollu Kunitha', 'Kamsale', 'Ilkal Saree'],
+  'Karnataka Special': ['Akki Roti', 'Vijayanagara Empire', 'Kantara', 'Bengaluru', 'Kaveri River', 'Ugadi', 'Puneeth Rajkumar', 'Upendra'],
 };
 
 export const spellingAliases = {
+  Bengaluru: ['Bangalore'],
+  Mangaluru: ['Mangalore'],
+  Coorg: ['Kodagu'],
+  'Kaveri River': ['Kaveri', 'Cauvery River', 'Cauvery'],
+  Ooty: ['Udhagamandalam'],
   'Good Game': ['GG'],
   'Mysuru Palace': ['Mysore Palace'],
   'Bisi Bele Bath': ['Bisi Bele Bhaat'],
