@@ -1,3 +1,4 @@
+import { creatorsVariety } from '../src/dictionary/creators-variety.js';
 import { popVariety } from '../src/dictionary/pop-variety.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -20,7 +21,7 @@ import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/wor
 
 test('every source answer is unique, ASCII-playable and solvable through letter guesses', () => {
   const marked = new Set();
-  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety];
+  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety];
   for (const source of sources) {
     if (source === cricket) assert.equal(marked.size, 2102);
     if (source === india) assert.equal(marked.size, 2198);
@@ -50,7 +51,7 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
       }
     }
   }
-  assert.equal(marked.size, 3206);
+  assert.equal(marked.size, 3306);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
 });
 
@@ -62,5 +63,5 @@ test('difficulty adjustments keep familiar clues accessible and specialized entr
   assert.equal(tiers('General English', 'Polybutene'), 3);
   assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
   assert.equal(tiers('Movies', 'Jurassic Park'), 0);
-  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [981, 952, 709, 564]);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1031, 987, 719, 569]);
 });
