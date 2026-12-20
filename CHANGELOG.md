@@ -13,6 +13,7 @@
 - Added 112 fully clued regional answers across seven India-focused categories, with overlapping category memberships and validated spelling aliases.
 - Added 96 complete pairs for Football, Automobiles & Motorsport, and Computers & Programming.
 - Added 100 complete pairs in Marvel & DC, Brands & Logos, Pokemon, Everyday Objects, and Mythical Creatures.
+- Added 100 complete pairs in Music & Artists, Professions, Countries & Capitals, Celebrities, and Technology & Gadgets.
 - Rebalanced 424 existing difficulty assignments and clarified selected clues while retaining the complete catalog.
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)

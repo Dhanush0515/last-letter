@@ -76,7 +76,7 @@ test('untimed rounds report elapsed time and freeze it when won', () => {
 });
 
 test('dictionary packs cover all difficulties and rotate unique answers', () => {
-  assert.equal(CATEGORIES.length, 31);
+  assert.equal(CATEGORIES.length, 36);
   assert.equal(DIFFICULTIES.length, 4);
   const unique = new Set();
   for (const category of CATEGORIES) {
@@ -84,7 +84,8 @@ test('dictionary packs cover all difficulties and rotate unique answers', () => 
       const pack = WORD_PACKS[category][index];
       if (category === 'Cricket' || category === 'IPL') assert.equal(pack.length, 12);
       else if (['Football', 'Automobiles & Motorsport', 'Computers & Programming'].includes(category)) assert(pack.length >= 8);
-      else if (['Marvel & DC', 'Brands & Logos', 'Pokemon', 'Everyday Objects', 'Mythical Creatures'].includes(category)) assert(pack.length >= 5);
+      else if (['Marvel & DC', 'Brands & Logos', 'Pokemon', 'Everyday Objects', 'Mythical Creatures',
+        'Music & Artists', 'Professions', 'Countries & Capitals', 'Celebrities', 'Technology & Gadgets'].includes(category)) assert(pack.length >= 5);
       else assert(pack.length >= (['Indian Cinema', 'Kannada Cinema', 'Indian Cuisine', 'Indian Geography',
         'Indian History', 'Indian Culture & Festivals', 'Karnataka Special'].includes(category) ? 4 : 20), `${category} / ${difficulty}`);
       assert.equal(pickWord(category, difficulty, undefined, () => 0), pack[0]);
@@ -102,7 +103,7 @@ test('dictionary packs cover all difficulties and rotate unique answers', () => 
       }
     }
   }
-  assert.equal(unique.size, 2506);
+  assert.equal(unique.size, 2606);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), unique);
 });
 
