@@ -1,4 +1,9 @@
 export const additionalMemberships = {
+  'Superheroes & Villains': ['Batman', 'Spider-Man', 'Iron Man', 'Black Panther', 'Hulk', 'Captain America', 'Wonder Woman',
+    'Superman', 'The Flash', 'Doctor Strange', 'Deadpool', 'Black Widow', 'Magneto', 'Harley Quinn', 'Doctor Doom',
+    'Nightcrawler', 'The Riddler', 'Mister Mxyzptlk', 'Swamp Thing', 'Beta Ray Bill', 'Martian Manhunter'],
+  'Cricket Memes & Nicknames': ['Indiranagar Ka Gunda'],
+  'Indian Memes': ['Thala for a Reason'],
   'Gaming Characters': ['Mario', 'Sonic', 'Kirby', 'Pac-Man', 'Pikachu'],
   'Popular TV & Netflix Shows': ['Stranger Things', 'Friends', 'The Office', 'The Crown', 'Reservation Dogs', 'Gravity Falls', 'Ted Lasso',
     'Better Call Saul', 'The Good Place', 'Black Mirror'],
@@ -43,6 +48,7 @@ export const additionalMemberships = {
 };
 
 export const spellingAliases = {
+  'Good Game': ['GG'],
   'Mysuru Palace': ['Mysore Palace'],
   'Bisi Bele Bath': ['Bisi Bele Bhaat'],
   'Pani Puri': ['Golgappa', 'Puchka'],
