@@ -22,12 +22,13 @@ import { buildWordPool, poolDescription } from './word-pool.js';
 import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
 import { normalizeWordFilters } from './word-filters.js';
 import { createWordHistory, drawWord, savedWordHistory, WORD_HISTORY_KEY } from './word-history.js';
+import { createStreak, updateStreak } from './streaks.js';
 import { drawArcade, react } from './art.js';
 
 const app = document.querySelector('#app');
 document.querySelector('.version').textContent = `V${version}`;
 applyDisplay();
-const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, ...DEFAULT_CLUE_SETTINGS, guessRule: preferences().guessRule };
+const settings = { category: CATEGORIES[0], difficulty: 'Medium', lives: 6, seconds: 0, streaks: false, ...DEFAULT_CLUE_SETTINGS, guessRule: preferences().guessRule };
 const timers = [0, 30, 60, 90, 120];
 const keyboard = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 let round;
@@ -36,6 +37,7 @@ let soloCustom;
 let clock;
 let soloAnswer;
 let soloDifficulty;
+let soloStreak;
 let board;
 let reading = false;
 const now = () => performance.now();
@@ -122,6 +124,7 @@ function configure() {
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
           <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
+          <label>Streak scoring<select name="streaks">${options([false, true], settings.streaks, (enabled) => enabled ? 'On' : 'Off')}</select></label>
           ${clueSettings(settings)}
           <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
           <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
@@ -191,6 +194,7 @@ async function start() {
 }
 
 function beginSolo(clue, secondary, startedAt) {
+  soloStreak = settings.streaks ? createStreak() : null;
   playSound('start');
   round = createRound({ ...settings, answer: soloAnswer, secondary }, { now, startedAt });
   show(`
@@ -260,7 +264,7 @@ const feedbackText = {
   unavailable: 'Hint unavailable.',
 };
 
-function renderRound(feedback, precisionCount) {
+function renderRound(feedback, precisionCount, streakBonus) {
   const state = round.snapshot();
   if (state.outcome !== 'playing') {
     results(state);
@@ -279,8 +283,9 @@ function renderRound(feedback, precisionCount) {
     return `<span class="tile ${status}">${escapeHtml(tile)}</span>`;
   }).join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
   if (feedback) {
-    board.feedback.textContent = precisionCount ? precisionFeedback(precisionCount) : feedbackText[feedback];
-    board.feedback.dataset.feedback = feedback;
+    board.feedback.textContent = streakBonus ? `${soloStreak.length} correct in a row · +${streakBonus} points!`
+      : precisionCount ? precisionFeedback(precisionCount) : feedbackText[feedback];
+    board.feedback.dataset.feedback = streakBonus ? 'streak' : feedback;
   }
   board.hint.disabled = !state.hintAvailable;
   board.extraHint.disabled = !state.hintAvailable || !board.hasSecondary;
@@ -297,7 +302,7 @@ function renderRound(feedback, precisionCount) {
 function results(state) {
   const win = state.outcome === 'won';
   playSound(win ? 'victory' : 'defeat');
-  const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings),
+  const unlocked = record({ id: soloId, mode: 'solo', won: win, score: independentScore(state, settings) + (soloStreak?.points ?? 0),
     fastest: win ? state.elapsed : null, attempts: state.attempts, correct: state.correct,
     difficulty: soloDifficulty, lives: state.remainingLives, custom: soloCustom });
   show(`
@@ -311,6 +316,7 @@ function results(state) {
         <div><dt>TIME</dt><dd>${state.elapsed.toFixed(1)}s</dd></div>
         <div><dt>ACCURACY</dt><dd>${state.accuracy === null ? '—' : `${state.accuracy}%`}</dd></div>
         <div><dt>LIVES LEFT</dt><dd>${state.remainingLives} / ${settings.lives}</dd></div>
+        ${soloStreak?.points ? `<div><dt>STREAK BONUS</dt><dd>+${soloStreak.points}</dd></div>` : ''}
       </dl>
       <button class="primary" data-action="replay">PLAY AGAIN <span aria-hidden="true">▶</span></button>
       <button class="text-button" data-action="menu">← Main menu</button>
@@ -323,10 +329,13 @@ function results(state) {
 
 function guess(action, value) {
   if (!board) return;
+  const reveals = Boolean(soloStreak) && action === 'letter' && round.hasHiddenLetter(value);
   const result = round.apply(action, value);
   const { feedback, precisionCount } = typeof result === 'string' ? { feedback: result } : result;
-  if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(feedback)) playSound(feedback === 'extra-clue' ? 'hint' : feedback);
-  renderRound(feedback, precisionCount);
+  const streakBonus = updateStreak(soloStreak, feedback, reveals);
+  if (streakBonus) playSound('streak');
+  else if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(feedback)) playSound(feedback === 'extra-clue' ? 'hint' : feedback);
+  renderRound(feedback, precisionCount, streakBonus);
 }
 
 app.addEventListener('click', (event) => {
@@ -357,6 +366,7 @@ app.addEventListener('submit', (event) => {
       ...filters,
       pack: data.get('pack'),
       mix: data.has('mix'),
+      streaks: data.get('streaks') === 'true',
       lives: Number(data.get('lives')),
       seconds: Number(data.get('seconds')),
       readingSeconds: Number(data.get('readingSeconds')),

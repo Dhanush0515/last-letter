@@ -435,3 +435,12 @@ body {
   gap: 6px;
 }
 .filter-row label:last-child { color: var(--muted); }
+
+.feedback[data-feedback="streak"] { color: var(--yellow); }
+@media (prefers-reduced-motion: no-preference) {
+  .feedback[data-feedback="streak"] { animation: streak-spark .35s ease-out; }
+  @keyframes streak-spark {
+    from { transform: scale(1.05); text-shadow: 0 0 10px var(--yellow); }
+    to { transform: none; text-shadow: none; }
+  }
+}

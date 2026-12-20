@@ -103,5 +103,5 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     };
   }
 
-  return { apply, snapshot };
+  return { apply, snapshot, hasHiddenLetter: (letter) => missingLetters().includes(letter) };
 }

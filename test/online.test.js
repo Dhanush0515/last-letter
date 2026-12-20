@@ -767,3 +767,26 @@ test('host filters validate locally supplied selections and select only eligible
   assert(['Easy', 'Hard'].includes(entry.difficulty));
   await host.reject('settings', { settings: { categories: ['Cricket'] } }, /lobby/i);
 });
+
+test('optional online streak points come only from manual reveals and never refill an inventory', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  await setup(players, { source: 'players', streaks: true, rounds: 1 });
+  await host.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  const bonuses = [];
+  for (const value of ['L', 'T', 'T', 'A']) {
+    const result = await guest.ok('guess', { kind: 'letter', value });
+    bonuses.push(result.streakBonus ?? 0);
+  }
+  assert.deepEqual(bonuses, [0, 0, 0, 50]);
+  const seen = await guest.until(({ match }) => match.streak === 3);
+  assert.equal(seen.match.progress.find(({ id }) => id === guest.state.self).points, 350);
+  assert.equal(seen.match.powerUps, undefined);
+  await guest.ok('guess', { kind: 'word', value: 'Lantern' });
+  const final = await guest.until(({ match }) => match.phase === 'final');
+  const score = final.match.report.find(({ id }) => id === guest.state.self);
+  assert.equal(score.points, 950);
+  assert.equal(score.accuracy, 100);
+});

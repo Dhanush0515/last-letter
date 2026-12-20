@@ -6,6 +6,7 @@ import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
 import { answerKey, wordAnswer } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
+import { createStreak, updateStreak } from '../src/streaks.js';
 import { drawWord } from '../src/word-history.js';
 
 export const GRACE = 90_000;
@@ -98,7 +99,7 @@ export class Match {
       const clue = clueFor(answer, custom?.category ?? this.settings.category, clueMode, custom);
       return {
         player, answer, clue, secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
-        lives, points: 0, correct: 0, attempts: 0, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
+        lives, points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.words.clear();
@@ -155,9 +156,12 @@ export class Match {
       requireAction(value === 'letter' || value === 'clue', 'Invalid hint choice.');
     }
     if (!this.shared) {
+      const reveals = Boolean(entry.streak) && kind === 'letter' && entry.engine.hasHiddenLetter(value);
       const outcome = entry.engine.apply(kind, value, time);
+      const feedback = typeof outcome === 'string' ? outcome : outcome.feedback;
+      const streakBonus = updateStreak(entry.streak, feedback, reveals);
       this.checkEnd(time);
-      return outcome;
+      return streakBonus ? { feedback, streakBonus } : outcome;
     }
     requireAction(entry.lives > 0, 'You are spectating this round.');
     if (this.settings.mode === 'turn') {
@@ -196,9 +200,11 @@ export class Match {
         feedback = precisionCount ? { feedback: 'incorrect', precisionCount } : 'incorrect';
       }
     }
+    const result = typeof feedback === 'string' ? feedback : feedback.feedback;
+    const streakBonus = updateStreak(entry.streak, result, kind === 'letter' && hidden.includes(value));
     this.checkEnd(time);
     if (this.phase === 'play') this.advanceTurn(time);
-    return feedback;
+    return streakBonus ? { feedback: result, streakBonus } : feedback;
   }
 
   tick(time = this.now()) {
@@ -264,13 +270,13 @@ export class Match {
         const outcome = forfeited ? 'forfeit' : state.outcome;
         return {
           id: player.id, answer, outcome, elapsed: state.elapsed, remainingLives: state.remainingLives,
-          accuracy: state.accuracy, points: outcome === 'forfeit' ? 0 : independentScore(state, this.settings),
+          accuracy: state.accuracy, points: outcome === 'forfeit' ? 0 : independentScore(state, this.settings) + (entry.streak?.points ?? 0),
         };
       }
       stats.correct += entry.correct;
       stats.attempts += entry.attempts;
       if (entry.solvedAt !== null) stats.fastest = Math.min(stats.fastest ?? Infinity, entry.solvedAt);
-      return { id: player.id, answer, remainingLives: entry.lives, points: entry.points,
+      return { id: player.id, answer, remainingLives: entry.lives, points: entry.points + (entry.streak?.points ?? 0),
         accuracy: entry.attempts ? Math.round(100 * entry.correct / entry.attempts) : null,
         outcome: forfeited ? 'forfeit' : entry.lives === 0 ? 'eliminated' : timedOut ? 'timeout' : 'finished' };
     });
@@ -308,11 +314,12 @@ export class Match {
       letters, canGuess: !spectator && (this.shared ? this.turn === null ? this.settings.mode !== 'turn' : id === this.turn
         : state.outcome === 'playing'), hint: this.settings.hints && !spectator &&
           (this.shared ? !entry.hintUsed && entry.lives > 1 : state.hintAvailable),
+      ...(entry?.streak ? { streak: entry.streak.length } : {}),
       extraClueAvailable: Boolean(entry?.secondary),
       secondary: entry?.secondaryRevealed ? entry.secondary : state?.secondary ?? null,
       progress: this.entries.map((item) => {
         const current = item.engine?.snapshot();
-        return { id: item.player.id, lives: current?.remainingLives ?? item.lives, points: item.points,
+        return { id: item.player.id, lives: current?.remainingLives ?? item.lives, points: item.points + (item.streak?.points ?? 0),
           revealed: current?.tiles.filter((tile) => tile && alphabet.test(tile)).length,
           outcome: item.forfeited ? 'forfeit' : current?.outcome ?? (item.lives ? 'playing' : 'eliminated') };
       }),

@@ -105,10 +105,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         message('Reconnected. Your room is restored.');
       }
       else if (response.feedback) {
-        if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
-        message(response.precisionCount ? precisionFeedback(response.precisionCount) : messages[response.feedback] ?? '');
+        if (response.streakBonus) playSound('streak');
+        else if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
+        message(response.streakBonus ? `Streak bonus · +${response.streakBonus} points!`
+          : response.precisionCount ? precisionFeedback(response.precisionCount) : messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
-        if (status) status.dataset.feedback = response.feedback;
+        if (status) status.dataset.feedback = response.streakBonus ? 'streak' : response.feedback;
         const activeRound = state?.match?.roundId;
         requestAnimationFrame(() => {
           if (state?.match?.phase === 'play' && state.match.roundId === activeRound) react(root.querySelector('.online-stage canvas'), response.feedback);
@@ -235,6 +237,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Rounds<select name="rounds">${options(ROUND_COUNTS, settings.rounds)}</select></label>
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
+          <label>Streak scoring<select name="streaks">${options(['on', 'off'], settings.streaks ? 'on' : 'off')}</select></label>
           <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
           ${host ? `<label>Custom word pack<select name="pack">
             <option value="">Built-in only</option>
@@ -502,6 +505,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       if (!normalizeWordFilters(state.settings, settings)) return;
       for (const key of ['lives', 'seconds', 'rounds', 'readingSeconds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
+      settings.streaks = settings.streaks === 'on';
       const { pack, mix } = settings;
       delete settings.pack;
       delete settings.mix;

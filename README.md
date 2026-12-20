@@ -53,6 +53,8 @@ Solo history is stored in this browser profile. Online history is held by the se
 
 ## Scoring
 
+Streak scoring is optional in Solo and online host settings. Consecutive manual letters that reveal at least one position award 50, 100, and 150 bonus points at 3, 5, and 7 guesses. Each threshold pays once per player per round. An accepted incorrect guess resets the active streak. Repeats, full-word solves, hints, and other automatic reveals never increase it.
+
 | Independent round component | Points |
 | --- | ---: |
 | Solve the word | 400 |
