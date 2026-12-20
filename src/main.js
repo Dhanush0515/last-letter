@@ -12,7 +12,7 @@ import { applyDisplay, preferences, updatePreferences } from './preferences.js';
 import { openSettings } from './settings-screen.js';
 import { getCharacter } from './characters.js';
 import { openCharacters } from './character-screen.js';
-import { answerKey, wordAnswer } from './word-format.js';
+import { wordAnswer } from './word-format.js';
 import { openPacks } from './pack-screen.js';
 import { escapeHtml, getPacks, packOptions } from './packs.js';
 import './style.css';
@@ -38,6 +38,7 @@ let clock;
 let soloAnswer;
 let soloDifficulty;
 let soloStreak;
+let soloStartRequest;
 let board;
 let reading = false;
 const now = () => performance.now();
@@ -149,34 +150,34 @@ function configure() {
 
 async function start() {
   const screen = app.firstElementChild;
-  let clueLibrary;
-  try {
-    clueLibrary = await import('./clues.js');
-  } catch {
-    if (screen?.isConnected) {
-      const error = document.createElement('p');
-      error.setAttribute('role', 'alert');
-      error.textContent = 'The solo clue library could not load. Try starting again.';
-      screen.append(error);
-    }
-    return;
-  }
-  if (!screen?.isConnected) return;
-  const { builtInAliases, clueFor, secondaryClue, dictionaryEntries } = clueLibrary;
   const pack = getPacks().find(({ id }) => id === settings.pack);
   const pool = buildWordPool(settings, pack && { ...pack, mix: settings.mix });
   const history = createWordHistory(readJSON(WORD_HISTORY_KEY));
   const entry = drawWord(pool.words, history, pool.filter);
   if (!entry) return;
+  const request = soloStartRequest = {};
+  const submittedSettings = { ...settings };
+  let clues;
+  try {
+    const { soloClues } = await import('./solo-clues.js');
+    clues = await soloClues(entry, submittedSettings, submittedSettings.clueMode);
+  } catch {
+    if (screen?.isConnected && request === soloStartRequest) {
+      const error = screen.querySelector('[data-clue-load-error]') ?? document.createElement('p');
+      error.dataset.clueLoadError = '';
+      error.setAttribute('role', 'alert');
+      error.textContent = 'This round could not load. Try starting again.';
+      if (!error.isConnected) screen.append(error);
+    }
+    return;
+  }
+  if (!screen?.isConnected || request !== soloStartRequest) return;
   writeStored(WORD_HISTORY_KEY, JSON.stringify(savedWordHistory(history)));
   soloAnswer = wordAnswer(entry);
   soloId = localId();
-  const custom = typeof entry === 'string' ? undefined : entry;
-  soloCustom = Boolean(custom);
-  soloDifficulty = custom?.difficulty ?? dictionaryEntries.get(answerKey(soloAnswer))?.difficulty ?? settings.difficulty;
-  const clue = clueFor(soloAnswer, custom?.category ?? settings, settings.clueMode, custom);
-  const secondary = custom ? custom.secondary : secondaryClue(soloAnswer);
-  const aliases = custom ? [] : builtInAliases(soloAnswer);
+  soloCustom = typeof entry !== 'string';
+  soloDifficulty = clues.difficulty ?? settings.difficulty;
+  const { clue, secondary, aliases } = clues;
   const startedAt = now() + settings.readingSeconds * 1000;
   show(`<section class="panel">
     <button class="text-button" data-action="menu">← Main menu</button>

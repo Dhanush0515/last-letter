@@ -1,3 +1,4 @@
+import { clueView } from './clue-view.js';
 import { writtenClues } from './dictionary/riddles.js';
 import { answerKey } from './word-format.js';
 import { CANONICAL_ANSWERS, DIFFICULTIES } from './words.js';
@@ -18,15 +19,5 @@ export function secondaryClue(answer) {
 
 export function clueFor(answer, category, mode, custom) {
   const entry = custom ?? dictionaryEntries.get(answerKey(answer));
-  const riddle = entry?.riddle ?? null;
-  const allowed = category?.categories
-    ? category.categories.filter((name) => !category.excludedCategories.includes(name)) : null;
-  const label = allowed && entry?.categories && !allowed.includes(entry.category)
-    ? entry.categories.find((name) => allowed.includes(name)) ?? entry.category
-    : entry?.category ?? category?.category ?? category;
-  return {
-    category: mode === 'riddle' && riddle ? null : label,
-    riddle: mode === 'category' ? null : riddle,
-    ...(mode !== 'category' && !riddle ? { missingRiddle: true } : {}),
-  };
+  return clueView(entry, category, mode);
 }
