@@ -15,6 +15,7 @@
 - Added 100 complete pairs in Marvel & DC, Brands & Logos, Pokemon, Everyday Objects, and Mythical Creatures.
 - Added 100 complete pairs in Music & Artists, Professions, Countries & Capitals, Celebrities, and Technology & Gadgets.
 - Added 100 complete pairs for Gen Z Slang, Social Media, YouTubers & Streamers, Gaming Characters, and Popular TV & Netflix Shows.
+- Added 100 pairs to Indian History, Indian Cinema, Marvel & DC, Mythical Creatures, and Gaming Characters.
 - Added 100 pairs to Pokemon, Brands & Logos, Nostalgia & Childhood, Technology & Gadgets, and Things Everyone Knows.
 - Added 100 pairs to YouTubers & Streamers, Indian Content Creators, Kannada Memes & Slang, Indian Memes, and Cricket Memes & Nicknames.
 - Added another 100 pairs for Music & Artists, Gen Z Slang, Social Media, Gaming Slang, and Nostalgia & Childhood.

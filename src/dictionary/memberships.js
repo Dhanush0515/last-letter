@@ -10,7 +10,7 @@ export const additionalMemberships = {
     'Nightcrawler', 'The Riddler', 'Mister Mxyzptlk', 'Swamp Thing', 'Beta Ray Bill', 'Martian Manhunter'],
   'Cricket Memes & Nicknames': ['Indiranagar Ka Gunda'],
   'Indian Memes': ['Thala for a Reason'],
-  'Gaming Characters': ['Mario', 'Sonic', 'Kirby', 'Pac-Man', 'Pikachu'],
+  'Gaming Characters': ['Mario', 'Sonic', 'Kirby', 'Pac-Man', 'Pikachu', 'Donkey Kong'],
   'Popular TV & Netflix Shows': ['Stranger Things', 'Friends', 'The Office', 'The Crown', 'Reservation Dogs', 'Gravity Falls', 'Ted Lasso',
     'Better Call Saul', 'The Good Place', 'Black Mirror'],
   Celebrities: ['Taylor Swift', 'Beyonce', 'Adele', 'Billie Eilish', 'Freddie Mercury', 'Lionel Messi', 'Virat Kohli', 'Rajkumar'],
@@ -36,7 +36,7 @@ export const additionalMemberships = {
   Pokemon: ['Pokemon'],
   'Everyday Objects': ['Blanket', 'Pencil', 'Paper', 'Compass', 'Thimble', 'Cauldron', 'Hammock',
     'Swatch', 'Dewar', 'Armoire', 'Cufflink', 'Yoke', 'Capstan', 'Soutane', 'Towel'],
-  'Mythical Creatures': ['Sphinx', 'Sleipnir', 'Phoenix', 'Minotaur', 'Pegasus', 'Chimera', 'Cyclops', 'Dullahan', 'Cipactli'],
+  'Mythical Creatures': ['Sphinx', 'Sleipnir', 'Phoenix', 'Minotaur', 'Pegasus', 'Chimera', 'Cyclops', 'Dullahan', 'Cipactli', 'Leshy'],
   Football: ['Soccer', 'Offside', 'Hat Trick', 'Overhead Kick', 'Nutmeg', 'Catenaccio', 'Goal', 'Penalty'],
   'Automobiles & Motorsport': ['Windshield', 'Brake', 'Fender', 'Radiator', 'Gauge', 'Turbine'],
   'Computers & Programming': ['Keyboard', 'Processor', 'Tablet', 'Sandbox', 'Semiconductor'],
@@ -55,6 +55,7 @@ export const additionalMemberships = {
 };
 
 export const spellingAliases = {
+  'Rise Roar Revolt': ['RRR'],
   Bengaluru: ['Bangalore'],
   Mangaluru: ['Mangalore'],
   Coorg: ['Kodagu'],
