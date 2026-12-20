@@ -53,7 +53,7 @@ test('category and difficulty filters build one distinct eligible pool with excl
   assert(!combined.words.includes('Purple Cap'));
   const excluded = buildWordPool({ categories: ['Mixed Categories'], excludedCategories: ['IPL'],
     difficulties: ['Easy', 'Medium', 'Hard', 'Nightmare'] });
-  assert.equal(excluded.words.length, 2262);
+  assert.equal(excluded.words.length, 2358);
   assert(!excluded.words.includes('Mumbai Indians'));
   assert.equal(new Set(excluded.words).size, excluded.words.length);
   const legacy = buildWordPool({ category: 'IPL', difficulty: 'Easy' });

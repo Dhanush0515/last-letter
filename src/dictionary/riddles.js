@@ -1,3 +1,4 @@
+import { twentyFourthBatch } from './riddles-batch-24.js';
 import { twentyThirdBatch } from './riddles-batch-23.js';
 import { twentySecondBatch } from './riddles-batch-22.js';
 import { twentyFirstBatch } from './riddles-batch-21.js';
@@ -146,5 +147,5 @@ const firstBatch = {
   LEOPOLDBLOOM: ['I cross one city in a day and carry an ancient voyage in my pockets.', 'The Dublin advertising canvasser is a central figure in James Joyce’s Ulysses.'],
 };
 
-export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch, twentyThirdBatch];
+export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch, twentyThirdBatch, twentyFourthBatch];
 export const writtenClues = Object.assign({}, ...clueBatches);

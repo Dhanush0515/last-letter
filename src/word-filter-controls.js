@@ -7,6 +7,7 @@ const preferredGroups = {
   'Places and culture': ['Geography', 'History', 'Mythology', 'Food and Drinks'],
   'India and Karnataka': ['Indian Cinema', 'Kannada Cinema', 'Indian Cuisine', 'Indian Geography',
     'Indian History', 'Indian Culture & Festivals', 'Karnataka Special'],
+  'Special interests': ['Football', 'Automobiles & Motorsport', 'Computers & Programming'],
   'Science and sports': ['Animals', 'Science and Technology', 'Sports', 'Cricket', 'IPL'],
 };
 const other = NAMED_CATEGORIES.filter((name) => !Object.values(preferredGroups).flat().includes(name));

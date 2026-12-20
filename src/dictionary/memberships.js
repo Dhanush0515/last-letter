@@ -1,4 +1,7 @@
 export const additionalMemberships = {
+  Football: ['Soccer', 'Offside', 'Hat Trick', 'Overhead Kick', 'Nutmeg', 'Catenaccio', 'Goal', 'Penalty'],
+  'Automobiles & Motorsport': ['Windshield', 'Brake', 'Fender', 'Radiator', 'Gauge', 'Turbine'],
+  'Computers & Programming': ['Keyboard', 'Processor', 'Tablet', 'Sandbox', 'Semiconductor'],
   'Indian Cinema': [
     'KGF Chapter 1', '777 Charlie', 'Kirik Party', 'Mungaru Male', 'Ugramm', 'Ulidavaru Kandanthe',
     'Garuda Gamana Vrishabha Vahana', 'Dia', 'Samskara', 'Tabarana Kathe', 'Ondu Motteya Kathe',
