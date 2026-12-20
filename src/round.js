@@ -5,7 +5,7 @@ export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const isLetter = (character) => ALPHABET.includes(character);
 
 export function createRound({ answer, lives, seconds, secondary = null, guessRule = 'classic' }, { now = Date.now, random = Math.random, startedAt = now() } = {}) {
-  const deadline = seconds ? startedAt + seconds * 1000 : Infinity;
+  let deadline = seconds ? startedAt + seconds * 1000 : Infinity;
   const letters = new Map();
   const words = new Set();
   const positions = new Set();
@@ -36,7 +36,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     return [...new Set([...solution].filter((letter, index) => isLetter(letter) && !letters.has(letter) && !positions.has(index)))];
   }
 
-  function apply(action, value, time = now()) {
+  function apply(action, value, time = now(), protectLoss) {
     expire(time);
     if (outcome !== 'playing') return 'ended';
     let feedback;
@@ -48,7 +48,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
       letters.set(letter, hit ? 'correct' : 'incorrect');
       attempts++;
       if (hit) correct++;
-      else remainingLives--;
+      else if (!protectLoss?.()) remainingLives--;
       feedback = hit ? 'correct' : 'incorrect';
     } else if (action === 'word') {
       const word = answerKey(value);
@@ -61,7 +61,7 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
         for (const letter of solution) if (isLetter(letter)) letters.set(letter, 'correct');
         feedback = 'correct';
       } else {
-        remainingLives--;
+        if (!protectLoss?.()) remainingLives--;
         const precisionCount = guessRule === 'precision' ? revealPositionMatches(solution, word, letters, positions) : 0;
         feedback = precisionCount ? { feedback: 'incorrect', precisionCount } : 'incorrect';
       }
@@ -103,5 +103,30 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     };
   }
 
-  return { apply, snapshot, hasHiddenLetter: (letter) => missingLetters().includes(letter) };
+  function revealFreeLetter(time = now()) {
+    expire(time);
+    if (outcome !== 'playing') return false;
+    const hidden = missingLetters();
+    if (!hidden.length) return false;
+    letters.set(hidden[Math.floor(random() * hidden.length)], 'hint');
+    if (!missingLetters().length) finish('won', time);
+    return true;
+  }
+
+  function restoreLife(time = now()) {
+    expire(time);
+    if (outcome !== 'playing' || remainingLives >= lives) return false;
+    remainingLives++;
+    return true;
+  }
+
+  function extendTimer(seconds, time = now()) {
+    expire(time);
+    if (outcome !== 'playing' || !Number.isFinite(deadline)) return false;
+    deadline += seconds * 1000;
+    return true;
+  }
+
+  return { apply, snapshot, hasHiddenLetter: (letter) => missingLetters().includes(letter),
+    revealFreeLetter, restoreLife, extendTimer };
 }

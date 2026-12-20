@@ -51,6 +51,15 @@ Solo and online setup support searchable category groups, Select all, Clear all,
 
 Solo history is stored in this browser profile. Online history is held by the server for the lifetime of the room, including rematches, reconnects, and host migration. A server restart or room expiry clears online history.
 
+## Personal power-ups
+
+Online hosts can allow up to three single-use power-ups per player and choose which types are offered. Each player confirms their own loadout before the match. Unused powers carry into later rounds, and each player can activate at most one per round. A rematch with power-ups returns to loadout selection. Other players receive remaining counts only.
+
+- **Extra Life** restores one missing life up to the round’s starting total.
+- **Time Boost** adds 15 seconds to the activating player’s timer in timed 1v1 or Independent Race. Shared boards and untimed matches leave it unavailable.
+- **Free Letter** reveals one letter’s occurrences without awarding points or spending a paid hint.
+- **Shield** prevents one life loss from an accepted wrong guess. It expires when the round ends and still counts as spent.
+
 ## Scoring
 
 Streak scoring is optional in Solo and online host settings. Consecutive manual letters that reveal at least one position award 50, 100, and 150 bonus points at 3, 5, and 7 guesses. Each threshold pays once per player per round. An accepted incorrect guess resets the active streak. Repeats, full-word solves, hints, and other automatic reveals never increase it.

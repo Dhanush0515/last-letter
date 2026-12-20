@@ -6,6 +6,7 @@
 - Added non-repeating answer rotation, browser-local Solo history and reset, room-level history across rematches, and eligible pool counts and warnings.
 - Added searchable category selection, exclusions, and multiple difficulties with a Mixed shortcut in Solo and the online lobby.
 - Added optional correct-letter streak scoring in Solo and online modes.
+- Added private pre-match power-up loadouts with single-use inventory, one activation per round, and fresh selections on rematch.
 - Rebalanced 424 existing difficulty assignments and clarified selected clues while retaining the complete catalog.
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)

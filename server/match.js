@@ -6,6 +6,7 @@ import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
 import { answerKey, wordAnswer } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
+import { powerRestriction } from '../src/party-options.js';
 import { createStreak, updateStreak } from '../src/streaks.js';
 import { drawWord } from '../src/word-history.js';
 
@@ -40,6 +41,9 @@ export class Match {
     this.settings = { ...settings };
     this.pool = pool;
     this.history = history;
+    this.loadouts = new Map(players.map(({ id, loadout }) => [id, {
+      selected: [...(loadout ?? [])], used: new Set(),
+    }]));
     this.players = players;
     this.now = now;
     this.number = 0;
@@ -99,7 +103,7 @@ export class Match {
       const clue = clueFor(answer, custom?.category ?? this.settings.category, clueMode, custom);
       return {
         player, answer, clue, secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
-        lives, points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
+        lives, maximumLives: lives, powerUsed: false, shield: false, points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.words.clear();
@@ -117,6 +121,7 @@ export class Match {
     const seconds = this.settings.seconds || UNTIMED_ROUND_LIMIT;
     this.startedAt = time;
     this.deadline = time + seconds * 1000;
+    for (const entry of this.entries) entry.deadline = this.deadline;
     if (!this.shared) {
       for (const entry of this.entries) {
         entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary, guessRule: this.settings.guessRule },
@@ -138,6 +143,75 @@ export class Match {
     this.turnDeadline = this.turn ? time + TURN_TIME : null;
   }
 
+  remainingPowers(id) {
+    const loadout = this.loadouts.get(id);
+    return loadout.selected.length - loadout.used.size;
+  }
+
+  hiddenSharedLetters() {
+    return [...new Set([...this.answer.toUpperCase()].filter((letter, index) =>
+      alphabet.test(letter) && !this.revealed.has(letter) && !this.precisionPositions.has(index)))];
+  }
+
+  consumeProtection(entry) {
+    if (!entry.shield) return false;
+    entry.shield = false;
+    return true;
+  }
+
+  canUsePower(id, entry, time) {
+    if (this.phase !== 'play' || !entry || entry.forfeited || entry.powerUsed) return false;
+    if (entry.engine && entry.engine.snapshot(time).outcome !== 'playing') return false;
+    if (this.shared && !entry.lives) return false;
+    return this.settings.mode !== 'turn' || this.turn === id;
+  }
+
+  powerCanBenefit(type, entry, time) {
+    switch (type) {
+      case 'life':
+        return (entry.engine?.snapshot(time).remainingLives ?? entry.lives) < entry.maximumLives;
+      case 'time':
+        return !powerRestriction(type, this.settings);
+      case 'letter':
+        return this.shared ? this.hiddenSharedLetters().length > 0 : [...entry.answer.toUpperCase()].some(
+          (letter) => alphabet.test(letter) && entry.engine.hasHiddenLetter(letter));
+      case 'shield':
+        return !entry.shield;
+      default:
+        return false;
+    }
+  }
+
+  activatePower(id, { power, roundId, turnVersion }, time = this.now()) {
+    this.tick(time);
+    requireAction(roundId === this.roundId && this.phase === 'play', 'Power-ups require an active round.');
+    const entry = this.entries.find(({ player }) => player.id === id);
+    const loadout = this.loadouts.get(id);
+    requireAction(loadout.selected.includes(power) && !loadout.used.has(power), 'That power-up is unavailable.');
+    requireAction(this.canUsePower(id, entry, time) && (this.settings.mode !== 'turn' || turnVersion === this.turnVersion),
+      'You cannot use another power-up now.');
+    requireAction(this.powerCanBenefit(power, entry, time), 'That power-up would have no effect.');
+
+    if (power === 'life') {
+      if (entry.engine) entry.engine.restoreLife(time);
+      else entry.lives++;
+    } else if (power === 'time') {
+      entry.engine.extendTimer(15, time);
+      entry.deadline += 15_000;
+      this.deadline = Math.max(this.deadline, entry.deadline);
+    } else if (power === 'letter') {
+      if (entry.engine) entry.engine.revealFreeLetter(time);
+      else {
+        const hidden = this.hiddenSharedLetters();
+        this.revealed.set(hidden[randomInt(hidden.length)], 'hint');
+      }
+    } else entry.shield = true;
+
+    entry.powerUsed = true;
+    loadout.used.add(power);
+    this.checkEnd(time);
+  }
+
   guess(id, { kind, value, roundId, turnVersion }, time = this.now()) {
     this.tick(time);
     requireAction(roundId === this.roundId, 'That round is closed.');
@@ -157,10 +231,13 @@ export class Match {
     }
     if (!this.shared) {
       const reveals = Boolean(entry.streak) && kind === 'letter' && entry.engine.hasHiddenLetter(value);
-      const outcome = entry.engine.apply(kind, value, time);
+      let protectedMiss = false;
+      const outcome = entry.engine.apply(kind, value, time, entry.shield
+        ? () => { protectedMiss = this.consumeProtection(entry); return protectedMiss; } : undefined);
       const feedback = typeof outcome === 'string' ? outcome : outcome.feedback;
       const streakBonus = updateStreak(entry.streak, feedback, reveals);
       this.checkEnd(time);
+      if (protectedMiss) return { feedback, protectedMiss, precisionCount: outcome.precisionCount };
       return streakBonus ? { feedback, streakBonus } : outcome;
     }
     requireAction(entry.lives > 0, 'You are spectating this round.');
@@ -168,8 +245,8 @@ export class Match {
       requireAction(id === this.turn && this.turnVersion === turnVersion, 'Wait for your turn.');
     }
     const answer = this.answer.toUpperCase();
-    const hidden = [...new Set([...answer].filter((letter, index) =>
-      alphabet.test(letter) && !this.revealed.has(letter) && !this.precisionPositions.has(index)))];
+    const hidden = this.hiddenSharedLetters();
+    let protectedMiss = false;
     let feedback;
     if (kind === 'hint') {
       if (entry.hintUsed || entry.lives <= 1 || (value === 'clue' && !entry.secondary)) return 'unavailable';
@@ -193,7 +270,8 @@ export class Match {
         feedback = 'correct';
       } else {
         entry.misses.add(key);
-        entry.lives--;
+        protectedMiss = this.consumeProtection(entry);
+        if (!protectedMiss) entry.lives--;
         const precisionCount = kind === 'word' && this.settings.guessRule === 'precision'
           ? revealPositionMatches(answer, guess, this.revealed, this.precisionPositions)
           : 0;
@@ -204,6 +282,7 @@ export class Match {
     const streakBonus = updateStreak(entry.streak, result, kind === 'letter' && hidden.includes(value));
     this.checkEnd(time);
     if (this.phase === 'play') this.advanceTurn(time);
+    if (protectedMiss) return { feedback: result, protectedMiss, precisionCount: feedback.precisionCount };
     return streakBonus ? { feedback: result, streakBonus } : feedback;
   }
 
@@ -288,6 +367,17 @@ export class Match {
   view(id) {
     const entry = this.entries?.find(({ player }) => player.id === id);
     const base = { phase: this.phase, number: this.number, roundId: this.roundId };
+    if (this.settings.powerLimit) {
+      const { selected, used } = this.loadouts.get(id);
+      base.powerUps = {
+        usedThisRound: Boolean(entry?.powerUsed) && this.phase === 'play',
+        shield: Boolean(entry?.shield) && this.phase === 'play',
+        inventory: selected.map((type) => ({
+          type, spent: used.has(type),
+          available: !used.has(type) && this.canUsePower(id, entry, this.now()) && this.powerCanBenefit(type, entry, this.now()),
+        })),
+      };
+    }
     if (this.phase === 'words') return {
       ...base, deadline: this.wordDeadline, canSet: this.canSet(id) && !this.words.has(id),
       submitted: [...this.words.keys()],
@@ -306,7 +396,7 @@ export class Match {
       for (const miss of entry.misses) if (miss.startsWith('letter:')) letters[miss.slice(7)] = 'incorrect';
     }
     return {
-      ...base, clue, startedAt: this.startedAt, deadline: this.settings.seconds ? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
+      ...base, clue, startedAt: this.startedAt, deadline: this.settings.seconds ? entry?.deadline ?? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
       turnVersion: this.turnVersion, tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
       precisionPositions: this.shared
         ? [...this.precisionPositions].filter((index) => !this.revealed.has(this.answer.toUpperCase()[index]))

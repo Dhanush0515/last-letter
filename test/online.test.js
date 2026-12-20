@@ -88,10 +88,12 @@ async function arcade(t, options = {}) {
     return players;
   }
 
-  async function setup(players, settings, { holdReading = false } = {}) {
+  async function setup(players, settings, { holdReading = false, loadouts } = {}) {
     const [host] = players;
     await host.ok('settings', { settings });
-    await Promise.all(players.map((player) => player.ok('ready', { ready: true })));
+    await Promise.all(players.map((player, index) => player.ok('ready', {
+      ready: true, ...(loadouts ? { loadout: loadouts[index] } : {}),
+    })));
     await host.until((state) => state.players.every(({ ready }) => ready));
     await host.ok('start');
     await Promise.all(players.map((player) => player.until(({ match }) => match?.phase === 'words' || match?.phase === 'reading')));
@@ -789,4 +791,103 @@ test('optional online streak points come only from manual reveals and never refi
   const score = final.match.report.find(({ id }) => id === guest.state.self);
   assert.equal(score.points, 950);
   assert.equal(score.accuracy, 100);
+});
+
+test('power limits, approval, confirmation, and loadout visibility are server-authoritative', async (t) => {
+  const { room } = await arcade(t);
+  const [host, guest] = await room('turn');
+  for (const powerLimit of [0, 1, 2, 3]) {
+    await host.ok('settings', { settings: { powerLimit, powerTypes: powerLimit ? ['life', 'letter', 'shield'] : [] } });
+    await host.until(({ settings }) => settings.powerLimit === powerLimit);
+  }
+  await host.reject('settings', { settings: { powerLimit: 4 } }, /power-up/i);
+  await host.reject('settings', { settings: { seconds: 60, powerTypes: ['time'] } }, /incompatible/i);
+  await host.reject('settings', { settings: { powerTypes: ['life', 'life'] } }, /power-up/i);
+  await guest.reject('ready', { ready: true, loadout: ['life', 'life'] }, /loadout/i);
+  await guest.reject('ready', { ready: true, loadout: ['time'] }, /loadout/i);
+  await guest.reject('ready', { ready: true, loadout: null }, /loadout/i);
+  await host.ok('ready', { ready: true, loadout: ['shield', 'life'] });
+  await guest.ok('ready', { ready: true, loadout: ['letter'] });
+  assert.deepEqual(host.state.ownLoadout, ['shield', 'life']);
+  assert.deepEqual(guest.state.ownLoadout, ['letter']);
+  assert(host.state.players.every((player) => !Object.hasOwn(player, 'loadout')));
+  await host.ok('start');
+  await guest.until(({ match }) => match?.phase === 'reading');
+  assert.deepEqual(guest.state.match.powerUps.inventory.map(({ type }) => type), ['letter']);
+  assert.equal(guest.state.players.find(({ id }) => id === host.state.self).powersRemaining, 2);
+  assert.equal(guest.state.ownLoadout, undefined);
+  await guest.reject('ready', { ready: true, loadout: ['life'] }, /lobby/i);
+});
+
+test('personal powers carry across rounds and reconnects without replenishment', async (t) => {
+  const { room, setup, client, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [originalHost, guest] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', rounds: 3,
+    powerLimit: 3, powerTypes: ['life', 'letter', 'shield'] },
+  { loadouts: [['shield', 'letter'], ['life']], holdReading: true });
+  await originalHost.reject('power', { power: 'shield' }, /active round/i);
+  await finishReading(players);
+  await guest.reject('power', { power: 'life' }, /no effect/i);
+  await originalHost.ok('power', { power: 'shield' });
+  await originalHost.reject('power', { power: 'letter' }, /another power-up/i);
+  const firstMiss = await originalHost.ok('guess', { kind: 'letter', value: 'Q' });
+  assert.equal(firstMiss.protectedMiss, true);
+  const progress = (view, id) => view.match.progress.find((item) => item.id === id);
+  assert.equal(progress(originalHost.state, originalHost.state.self).lives, 6);
+  await guest.ok('guess', { kind: 'letter', value: 'Z' });
+  await guest.ok('power', { power: 'life' });
+  assert.equal(progress(guest.state, guest.state.self).lives, 6);
+  assert.equal(guest.state.match.hint, true);
+
+  originalHost.socket.disconnect();
+  await guest.until((view) => view.host === view.self);
+  const host = await client();
+  await host.ok('resume', { token: originalHost.token });
+  await host.until(({ match }) => match?.powerUps?.usedThisRound);
+  assert.deepEqual(host.state.match.powerUps.inventory.map(({ type, spent }) => [type, spent]),
+    [['shield', true], ['letter', false]]);
+  assert(!guest.state.match.powerUps.inventory.some(({ type }) => type === 'shield'));
+
+  async function solve() {
+    const riddle = host.state.match.clue.riddle;
+    const entry = [...dictionaryEntries.values()].find((word) => word.riddle === riddle);
+    await host.ok('guess', { kind: 'word', value: entry.answer });
+    await guest.until(({ match }) => match.phase === 'results' || match.phase === 'final');
+  }
+  await solve();
+  await guest.ok('next');
+  await finishReading([host, guest]);
+  assert.equal(host.state.match.powerUps.usedThisRound, false);
+  assert.equal(host.state.match.powerUps.inventory.find(({ type }) => type === 'shield').spent, true);
+  await host.ok('power', { power: 'letter' });
+  assert.equal(host.state.match.hint, true);
+  assert.deepEqual(host.state.match.progress.map(({ points }) => points), [0, 0]);
+  await solve();
+  await guest.ok('next');
+  await finishReading([host, guest]);
+  await host.reject('power', { power: 'shield' }, /unavailable/i);
+  await solve();
+  await guest.ok('rematch');
+  await guest.until(({ match }) => match === null);
+  assert.deepEqual(guest.state.ownLoadout, []);
+  assert(guest.state.players.every(({ ready }) => !ready));
+});
+
+test('time boost changes only its owner’s clock and shield protects an independent wrong guess', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', seconds: 30,
+    powerLimit: 1, powerTypes: ['time', 'shield'] }, { loadouts: [['time'], ['shield']] });
+  const original = guest.state.match.deadline;
+  await host.ok('power', { power: 'time' });
+  const extended = await host.until(({ match }) => match.deadline === original + 15_000);
+  assert.equal(extended.match.deadline, original + 15_000);
+  assert.equal(guest.state.match.deadline, original);
+  await guest.ok('power', { power: 'shield' });
+  const rejectedGuess = await guest.ok('guess', { kind: 'word', value: 'Wrong answer' });
+  assert.equal(rejectedGuess.protectedMiss, true);
+  const view = await guest.until(({ match }) => match.powerUps.shield === false);
+  assert.equal(view.match.progress.find(({ id }) => id === view.self).lives, 6);
 });

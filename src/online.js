@@ -12,6 +12,7 @@ import { io } from 'socket.io-client';
 import { buildWordPool, poolDescription } from './word-pool.js';
 import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
 import { normalizeWordFilters } from './word-filters.js';
+import { OPTION_LIMITS, POWER_UPS, powerRestriction } from './party-options.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
 
@@ -21,7 +22,7 @@ const options = (values, selected, label = (value) => value) => values.map((valu
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${label(value)}</option>`).join('');
 const messages = { correct: 'Correct guess!', incorrect: 'Incorrect guess. One life lost.',
   repeat: 'Already guessed.', hint: 'Letter revealed. One life lost.', 'extra-clue': 'Extra clue revealed. One life lost.', ended: 'Your round is over.',
-  unavailable: 'Hint unavailable.', invalid: 'Enter a guess.' };
+  'power-used': 'Power-up activated.', unavailable: 'Hint unavailable.', invalid: 'Enter a guess.' };
 
 export function openOnline({ app, show, menu, mode, invite = '' }) {
   const socket = io({ autoConnect: false });
@@ -107,7 +108,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       else if (response.feedback) {
         if (response.streakBonus) playSound('streak');
         else if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
-        message(response.streakBonus ? `Streak bonus · +${response.streakBonus} points!`
+        message(response.protectedMiss ? 'Incorrect guess. Shield saved a life.' : response.streakBonus ? `Streak bonus · +${response.streakBonus} points!`
           : response.precisionCount ? precisionFeedback(response.precisionCount) : messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
         if (status) status.dataset.feedback = response.streakBonus ? 'streak' : response.feedback;
@@ -186,6 +187,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         !player.connected ? 'Disconnected' : !match ? (player.ready ? 'Ready' : 'Not ready') : '',
         match?.turn === player.id && 'Turn',
         progress && `${progress.outcome === 'playing' ? '' : `${progress.outcome} · `}♥ ${progress.lives}`,
+        Number.isInteger(player.powersRemaining) && `${player.powersRemaining} power-ups left`,
         progress?.revealed !== undefined && `${progress.revealed} found`,
         progress && progress.points > 0 && `${progress.points} pts`,
         !match && player.character && CHARACTERS[player.character]?.name,
@@ -237,6 +239,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Rounds<select name="rounds">${options(ROUND_COUNTS, settings.rounds)}</select></label>
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
+          ${powerSettings(settings)}
           <label>Streak scoring<select name="streaks">${options(['on', 'off'], settings.streaks ? 'on' : 'off')}</select></label>
           <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
           ${host ? `<label>Custom word pack<select name="pack">
@@ -250,10 +253,63 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <p id="online-pool-count" role="status"></p>
         ${host ? '<button class="online-button" id="save-room-settings" type="submit">Save settings</button>' : ''}
       </form>
+      ${settings.powerLimit ? loadoutControls(settings, ready) : ''}
       <div class="online-buttons">
-        <button class="primary" data-online="ready">${ready ? 'Unready' : 'Ready'}</button>
+        <button class="primary" data-online="ready">${ready ? 'Unready' : settings.powerLimit ? 'Confirm loadout &amp; ready' : 'Ready'}</button>
         ${host ? '<button class="primary" data-online="start">Start match</button>' : ''}
       </div>`;
+  }
+
+  function powerSettings(settings) {
+    return `<details id="host-power-settings" class="word-filter-panel">
+      <summary>Personal power-ups</summary>
+      <label>Maximum per player<select name="powerLimit">${options(OPTION_LIMITS, settings.powerLimit,
+        (limit) => limit ? String(limit) : 'Off')}</select></label>
+      <div class="power-choices">${Object.entries(POWER_UPS).map(([type, { name, description }]) =>
+        `<label>
+          <span><input type="checkbox" name="powerTypes" value="${type}" ${settings.powerTypes.includes(type) ? 'checked' : ''}> ${name}</span>
+          <small>${description} <span data-power-restriction="${type}"></span></small>
+        </label>`).join('')}</div>
+    </details>`;
+  }
+
+  function syncPowerSettings(form) {
+    const config = { mode: form.elements.mode.value, seconds: Number(form.elements.seconds.value) };
+    const enabled = Number(form.elements.powerLimit.value) > 0;
+    for (const input of form.querySelectorAll('[name=powerTypes]')) {
+      const reason = powerRestriction(input.value, config);
+      input.disabled = !enabled || Boolean(reason);
+      if (input.disabled) input.checked = false;
+      form.querySelector(`[data-power-restriction="${input.value}"]`).textContent = reason;
+    }
+  }
+
+  function loadoutControls(settings, ready) {
+    return `<form id="online-loadout"><fieldset ${ready ? 'disabled' : ''}>
+      <legend>Your power-up loadout</legend>
+      <p>Choose up to ${settings.powerLimit}. Each gets one use in the match.</p>
+      <div class="power-choices">${settings.powerTypes.map((type) => `<label>
+        <span><input type="checkbox" name="loadout" value="${type}" ${state.ownLoadout?.includes(type) ? 'checked' : ''}>
+          ${POWER_UPS[type].name}</span>
+        <small>${POWER_UPS[type].description}</small>
+      </label>`).join('')}</div>
+    </fieldset></form>`;
+  }
+
+  function powerPanel(match) {
+    const powers = match.powerUps;
+    return `<section id="online-powers" ${powers ? '' : 'hidden'}>${powers ? `
+      <h2>Power-ups</h2>
+      <div class="power-choices">${powers.inventory.map(({ type, spent, available }) => `<div>
+        <button class="online-button" type="button" data-online="power" data-power="${type}" ${available ? '' : 'disabled'}
+          data-power-state="${type === 'shield' && powers.shield ? 'active' : spent ? 'spent' : available ? 'available' : 'waiting'}">
+          ${POWER_UPS[type].name}
+          ${type === 'shield' && powers.shield ? ' · Active' : spent ? ' · Spent' : available ? '' : ' · Unavailable'}
+        </button>
+        <small>${POWER_UPS[type].description}</small>
+      </div>`).join('')}</div>
+      <p>${powers.usedThisRound ? 'Personal activation used this round.' :
+        powers.inventory.length ? 'One activation per round.' : 'No powers selected.'}</p>` : ''}</section>`;
   }
 
   function gameplay(match) {
@@ -267,7 +323,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <label>Extra clue (optional)<input name="secondary" data-preserve maxlength="180"></label>
         <button class="online-button">Lock in word</button>
       </form>` : `<p>${match.submitted.includes(state.self) ? 'Secret word locked in.' : 'Waiting for the word setter.'}</p>`}`;
-    if (match.phase === 'reading') return `${heading}${cards()}${readingDisplay(match.clue, match.deadline)}`;
+    if (match.phase === 'reading') return `${heading}${cards()}${readingDisplay(match.clue, match.deadline)}${powerPanel(match)}`;
     const board = match.tiles.map((tile, index) => tile === ' ' ? '|' :
       `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? (match.precisionPositions.includes(index) ? 'precision' : 'punctuation')}">${escapeHtml(tile)}</span>`)
       .join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
@@ -293,6 +349,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       </form>
       <button id="online-extra-hint" data-online="hint" data-hint="clue" ${disabled || !match.hint || !match.extraClueAvailable ? 'disabled' : ''}>EXTRA CLUE · −1 LIFE</button>
       <button id="online-letter-hint" data-online="hint" data-hint="letter" ${disabled || !match.hint ? 'disabled' : ''}>REVEAL LETTER · −1 LIFE</button></div>
+      ${powerPanel(match)}
       <p id="online-secondary" class="reading-riddle" role="status" ${match.secondary ? '' : 'hidden'}>${escapeHtml(match.secondary ?? '')}</p>`;
   }
 
@@ -320,7 +377,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     // Keep the keyboard, input, clue control, feedback region and artwork mounted.
     const view = document.createElement('template');
     view.innerHTML = gameplay(match);
-    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary']) {
+    for (const selector of ['.player-cards', '.hud', '#online-round-notice', '.word', '#online-secondary', '#online-powers']) {
       const current = root.querySelector(selector);
       const next = view.content.querySelector(selector);
       const label = next.getAttribute('aria-label');
@@ -388,6 +445,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const formValues = same ? new Map([...root.querySelectorAll('[data-preserve], #online-settings select')].map((field) => [field.name, field.value])) : new Map();
     const oldFilterForm = same ? root.querySelector('#online-settings') : null;
     const filterDraft = oldFilterForm && state?.host === state?.self ? selectedWordFilters(oldFilterForm) : null;
+    const powerDraft = filterDraft ? new FormData(oldFilterForm).getAll('powerTypes') : null;
+    const powerOpen = oldFilterForm?.querySelector('#host-power-settings').open ?? false;
+    const oldLoadout = same ? root.querySelector('#online-loadout') : null;
+    const loadoutDraft = oldLoadout?.querySelector('fieldset:enabled') ? new FormData(oldLoadout).getAll('loadout') : null;
     const filterSearch = oldFilterForm?.querySelector('[data-category-search]').value ?? '';
     const filterOpen = oldFilterForm?.querySelector('details.word-filter-panel').open ?? false;
     const host = state?.host === state?.self;
@@ -403,10 +464,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (filterForm) {
       if (filterDraft) {
         for (const checkbox of filterForm.querySelectorAll('input[type=checkbox][name]')) {
-          checkbox.checked = filterDraft[checkbox.name].includes(checkbox.value);
+          const values = checkbox.name === 'powerTypes' ? powerDraft : filterDraft[checkbox.name];
+          if (values) checkbox.checked = values.includes(checkbox.value);
         }
       }
       bindFilterControls(filterForm);
+      syncPowerSettings(filterForm);
+      filterForm.querySelector('#host-power-settings').open = powerOpen;
       if (filterOpen || filterSearch) {
         filterForm.querySelector('details.word-filter-panel').open = filterOpen;
         const search = filterForm.querySelector('[data-category-search]');
@@ -414,13 +478,16 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         search.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }
+    if (loadoutDraft && root.querySelector('#online-loadout fieldset:enabled')) {
+      for (const checkbox of root.querySelectorAll('[name=loadout]')) checkbox.checked = loadoutDraft.includes(checkbox.value);
+    }
     updateLobbyPool();
     if (!same) root.querySelector('h1').focus();
     else if (focusKey) {
       const target = [...root.querySelectorAll('button, input, select')].find((field) =>
         (field.id || field.name || field.dataset.online) === focusKey &&
         (active.type !== 'checkbox' || field.value === active.value) && field.dataset.letter === active.dataset.letter &&
-        field.dataset.player === active.dataset.player && !field.disabled);
+        field.dataset.player === active.dataset.player && field.dataset.power === active.dataset.power && !field.disabled);
       (target ?? root.querySelector('h1')).focus({ preventScroll: true });
       if (target?.type === 'text' || target?.type === 'password') target.setSelectionRange(active.selectionStart, active.selectionEnd);
     }
@@ -475,7 +542,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         message('Copy the selected text to share.');
       }
     } else if (action === 'ready') {
-      send(action, { ready: !state.players.find(({ id }) => id === state.self).ready });
+      const ready = !state.players.find(({ id }) => id === state.self).ready;
+      const form = root.querySelector('#online-loadout');
+      const loadout = ready && form ? new FormData(form).getAll('loadout') : [];
+      if (loadout.length > state.settings.powerLimit) return message(`Choose at most ${state.settings.powerLimit} power-ups.`);
+      send(action, { ready, loadout });
+    } else if (action === 'power') {
+      if (!send(action, { power: button.dataset.power }) && pending) message('Wait for the current action before using a power-up.');
     } else if (action === 'kick') send(action, { target: button.dataset.player });
     else if (action === 'letter') submitLetter(button.dataset.letter);
     else if (action === 'hint') {
@@ -485,7 +558,10 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
   });
 
   root.addEventListener('change', (event) => {
-    if (event.target.closest('form')?.id === 'online-settings') updateLobbyPool();
+    if (event.target.closest('form')?.id === 'online-settings') {
+      syncPowerSettings(event.target.closest('form'));
+      updateLobbyPool();
+    }
     if (event.target.id !== 'room-character') return;
     saveCharacter(event.target.value);
     send('character', { character: event.target.value });
@@ -506,6 +582,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       for (const key of ['lives', 'seconds', 'rounds', 'readingSeconds']) settings[key] = Number(settings[key]);
       settings.hints = settings.hints === 'on';
       settings.streaks = settings.streaks === 'on';
+      settings.powerLimit = Number(settings.powerLimit);
+      settings.powerTypes = data.getAll('powerTypes');
       const { pack, mix } = settings;
       delete settings.pack;
       delete settings.mix;

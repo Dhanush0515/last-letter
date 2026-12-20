@@ -444,3 +444,15 @@ body {
     to { transform: none; text-shadow: none; }
   }
 }
+
+.power-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.power-choices label, .power-choices > div { display: grid; gap: 4px; }
+.power-choices small { color: var(--muted); }
+.power-choices button[data-power-state="available"] { border-color: var(--green); }
+.power-choices button[data-power-state="active"] { border-color: var(--yellow); color: var(--yellow); }
+.power-choices button[data-power-state="spent"] { text-decoration: line-through; }
