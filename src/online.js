@@ -12,7 +12,7 @@ import { io } from 'socket.io-client';
 import { buildWordPool, poolDescription } from './word-pool.js';
 import { bindFilterControls, selectedWordFilters, wordFilterControls } from './word-filter-controls.js';
 import { normalizeWordFilters } from './word-filters.js';
-import { OPTION_LIMITS, POWER_UPS, powerRestriction } from './party-options.js';
+import { CHAOS_MODIFIERS, OPTION_LIMITS, POWER_UPS, chaosRestriction, powerRestriction } from './party-options.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from './online-options.js';
 import { avatar } from './avatars.js';
 
@@ -108,7 +108,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       else if (response.feedback) {
         if (response.streakBonus) playSound('streak');
         else if (['correct', 'incorrect', 'hint', 'extra-clue'].includes(response.feedback)) playSound(response.feedback === 'extra-clue' ? 'hint' : response.feedback);
-        message(response.protectedMiss ? 'Incorrect guess. Shield saved a life.' : response.streakBonus ? `Streak bonus · +${response.streakBonus} points!`
+        message(response.protectedMiss ? response.precisionCount
+          ? `Incorrect guess! ${response.precisionCount} positions revealed. Protection saved a life.`
+          : 'Incorrect guess. Protection saved a life.' : response.streakBonus ? `Streak bonus · +${response.streakBonus} points!`
           : response.precisionCount ? precisionFeedback(response.precisionCount) : messages[response.feedback] ?? '');
         const status = root.querySelector('#online-feedback');
         if (status) status.dataset.feedback = response.streakBonus ? 'streak' : response.feedback;
@@ -240,6 +242,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
           <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
             key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
           ${powerSettings(settings)}
+          ${chaosSettings(settings)}
           <label>Streak scoring<select name="streaks">${options(['on', 'off'], settings.streaks ? 'on' : 'off')}</select></label>
           <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
           ${host ? `<label>Custom word pack<select name="pack">
@@ -273,7 +276,20 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     </details>`;
   }
 
-  function syncPowerSettings(form) {
+  function chaosSettings(settings) {
+    return `<details id="host-chaos-settings" class="word-filter-panel">
+      <summary>Chaos modifiers</summary>
+      <label>Maximum per match<select name="chaosLimit">${options(OPTION_LIMITS, settings.chaosLimit,
+        (limit) => limit ? String(limit) : 'Off')}</select></label>
+      <div class="power-choices">${Object.entries(CHAOS_MODIFIERS).map(([type, { name, description }]) =>
+        `<label>
+          <span><input type="checkbox" name="chaosTypes" value="${type}" ${settings.chaosTypes.includes(type) ? 'checked' : ''}> ${name}</span>
+          <small>${description} <span data-chaos-restriction="${type}"></span></small>
+        </label>`).join('')}</div>
+    </details>`;
+  }
+
+  function syncPartySettings(form) {
     const config = { mode: form.elements.mode.value, seconds: Number(form.elements.seconds.value) };
     const enabled = Number(form.elements.powerLimit.value) > 0;
     for (const input of form.querySelectorAll('[name=powerTypes]')) {
@@ -282,6 +298,26 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       if (input.disabled) input.checked = false;
       form.querySelector(`[data-power-restriction="${input.value}"]`).textContent = reason;
     }
+    Object.assign(config, {
+      lives: Number(form.elements.lives.value),
+      powerLimit: Number(form.elements.powerLimit.value),
+      powerTypes: [...form.querySelectorAll('[name=powerTypes]:checked')].map(({ value }) => value),
+    });
+    const chaosEnabled = Number(form.elements.chaosLimit.value) > 0;
+    for (const input of form.querySelectorAll('[name=chaosTypes]')) {
+      const reason = chaosRestriction(input.value, config);
+      input.disabled = !chaosEnabled || Boolean(reason);
+      if (input.disabled) input.checked = false;
+      form.querySelector(`[data-chaos-restriction="${input.value}"]`).textContent = reason;
+    }
+  }
+
+  function chaosAnnouncement(match) {
+    const chaos = match.chaos;
+    if (!chaos) return '';
+    const { name, description } = CHAOS_MODIFIERS[chaos.type];
+    const details = chaos.type === 'lucky' ? `${description} This round applies ${POWER_UPS[chaos.effect].name} to everyone.` : description;
+    return `<aside class="chaos-announcement" aria-label="Active Chaos modifier"><strong>${name}</strong><p>${details}</p></aside>`;
   }
 
   function loadoutControls(settings, ready) {
@@ -323,13 +359,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <label>Extra clue (optional)<input name="secondary" data-preserve maxlength="180"></label>
         <button class="online-button">Lock in word</button>
       </form>` : `<p>${match.submitted.includes(state.self) ? 'Secret word locked in.' : 'Waiting for the word setter.'}</p>`}`;
-    if (match.phase === 'reading') return `${heading}${cards()}${readingDisplay(match.clue, match.deadline)}${powerPanel(match)}`;
+    if (match.phase === 'reading') return `${heading}${cards()}${chaosAnnouncement(match)}${readingDisplay(match.clue, match.deadline)}${powerPanel(match)}`;
     const board = match.tiles.map((tile, index) => tile === ' ' ? '|' :
       `<span class="tile ${tile === null ? 'hidden' : match.letters[tile] ?? (match.precisionPositions.includes(index) ? 'precision' : 'punctuation')}">${escapeHtml(tile)}</span>`)
       .join('').split('|').map((word) => `<span class="word-group" aria-hidden="true">${word}</span>`).join('');
     const disabled = !match.canGuess;
     const turn = match.turn === state.self ? 'Your turn' : match.turn ? `${playerName(match.turn)}’s turn` : '';
-    return `${heading}${cards(match)}
+    return `${heading}${cards(match)}${chaosAnnouncement(match)}
       <div class="hud"><span>${MODES[state.settings.mode]}</span>
         <span>${turn}${match.turnDeadline ? ` · <strong data-deadline="${match.turnDeadline}"></strong>` : ''}</span>
         <span>${match.deadline ? `Round <strong data-round-clock data-deadline="${match.deadline}"></strong>` : 'Timer off'}</span>
@@ -446,7 +482,9 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const oldFilterForm = same ? root.querySelector('#online-settings') : null;
     const filterDraft = oldFilterForm && state?.host === state?.self ? selectedWordFilters(oldFilterForm) : null;
     const powerDraft = filterDraft ? new FormData(oldFilterForm).getAll('powerTypes') : null;
+    const chaosDraft = filterDraft ? new FormData(oldFilterForm).getAll('chaosTypes') : null;
     const powerOpen = oldFilterForm?.querySelector('#host-power-settings').open ?? false;
+    const chaosOpen = oldFilterForm?.querySelector('#host-chaos-settings').open ?? false;
     const oldLoadout = same ? root.querySelector('#online-loadout') : null;
     const loadoutDraft = oldLoadout?.querySelector('fieldset:enabled') ? new FormData(oldLoadout).getAll('loadout') : null;
     const filterSearch = oldFilterForm?.querySelector('[data-category-search]').value ?? '';
@@ -464,13 +502,14 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     if (filterForm) {
       if (filterDraft) {
         for (const checkbox of filterForm.querySelectorAll('input[type=checkbox][name]')) {
-          const values = checkbox.name === 'powerTypes' ? powerDraft : filterDraft[checkbox.name];
+          const values = checkbox.name === 'powerTypes' ? powerDraft : checkbox.name === 'chaosTypes' ? chaosDraft : filterDraft[checkbox.name];
           if (values) checkbox.checked = values.includes(checkbox.value);
         }
       }
       bindFilterControls(filterForm);
-      syncPowerSettings(filterForm);
+      syncPartySettings(filterForm);
       filterForm.querySelector('#host-power-settings').open = powerOpen;
+      filterForm.querySelector('#host-chaos-settings').open = chaosOpen;
       if (filterOpen || filterSearch) {
         filterForm.querySelector('details.word-filter-panel').open = filterOpen;
         const search = filterForm.querySelector('[data-category-search]');
@@ -504,11 +543,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       const progress = match.progress?.find(({ id }) => id === state.self);
       const finished = match.report?.find(({ id }) => id === state.self);
       const won = match.phase === 'final' ? match.totals[0].points === match.totals.find(({ id }) => id === state.self)?.points : finished?.rank === 1;
-      const lost = state.settings.lives - (progress?.lives ?? finished?.remainingLives ?? state.settings.lives);
+      const maximum = match.roundLives ?? state.settings.lives;
+      const lost = Math.max(0, maximum - (progress?.lives ?? finished?.remainingLives ?? maximum));
       stage.parentElement.classList.toggle('last-life-stage', progress?.lives === 1);
-      const frame = [won ? state.settings.lives : lost, state.settings.lives, player.character].join(':');
+      const frame = [won ? maximum : lost, maximum, player.character].join(':');
       if (stage.dataset.frame !== frame) {
-        drawArcade(stage, won ? state.settings.lives : lost, state.settings.lives, player.character);
+        drawArcade(stage, won ? maximum : lost, maximum, player.character);
         stage.dataset.frame = frame;
       }
       if (!same && match.report) {
@@ -559,7 +599,7 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
 
   root.addEventListener('change', (event) => {
     if (event.target.closest('form')?.id === 'online-settings') {
-      syncPowerSettings(event.target.closest('form'));
+      syncPartySettings(event.target.closest('form'));
       updateLobbyPool();
     }
     if (event.target.id !== 'room-character') return;
@@ -584,6 +624,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       settings.streaks = settings.streaks === 'on';
       settings.powerLimit = Number(settings.powerLimit);
       settings.powerTypes = data.getAll('powerTypes');
+      settings.chaosLimit = Number(settings.chaosLimit);
+      settings.chaosTypes = data.getAll('chaosTypes');
+      if (settings.chaosTypes.length > Math.min(settings.chaosLimit, settings.rounds)) {
+        message('Choose at most one Chaos modifier per round, within the limit you set.');
+        return;
+      }
       const { pack, mix } = settings;
       delete settings.pack;
       delete settings.mix;

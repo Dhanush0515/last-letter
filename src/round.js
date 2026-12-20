@@ -103,14 +103,16 @@ export function createRound({ answer, lives, seconds, secondary = null, guessRul
     };
   }
 
-  function revealFreeLetter(time = now()) {
+  function revealFreeLetter(time = now(), chosen) {
     expire(time);
     if (outcome !== 'playing') return false;
     const hidden = missingLetters();
     if (!hidden.length) return false;
-    letters.set(hidden[Math.floor(random() * hidden.length)], 'hint');
+    const letter = chosen ?? hidden[Math.floor(random() * hidden.length)];
+    if (!hidden.includes(letter)) return false;
+    letters.set(letter, 'hint');
     if (!missingLetters().length) finish('won', time);
-    return true;
+    return letter;
   }
 
   function restoreLife(time = now()) {

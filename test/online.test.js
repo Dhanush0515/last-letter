@@ -891,3 +891,92 @@ test('time boost changes only its owner’s clock and shield protects an indepen
   const view = await guest.until(({ match }) => match.powerUps.shield === false);
   assert.equal(view.match.progress.find(({ id }) => id === view.self).lives, 6);
 });
+
+test('Chaos applies each selected modifier once and keeps future rounds private', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  await host.reject('settings', { settings: { chaosLimit: 4 } }, /Chaos/i);
+  await host.reject('settings', { settings: { rounds: 1, chaosLimit: 3, chaosTypes: ['double', 'head-start'] } }, /Chaos/i);
+  await host.reject('settings', { settings: { chaosLimit: 2, chaosTypes: ['double', 'double'] } }, /Chaos/i);
+  await host.reject('settings', { settings: { chaosLimit: 1, chaosTypes: ['rush'] } }, /Chaos/i);
+  await host.reject('settings', { settings: { chaosLimit: 1, chaosTypes: ['lucky'] } }, /Chaos/i);
+  const selected = ['double', 'extra-life', 'head-start'];
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', rounds: 3, chaosLimit: 3, chaosTypes: selected },
+    { holdReading: true });
+  const seen = new Set();
+  for (let round = 1; round <= 3; round++) {
+    await guest.until(({ match }) => match?.number === round && match.phase === 'reading');
+    const initial = guest.state.match;
+    assert.equal(Object.hasOwn(initial, 'chaosSchedule'), false);
+    assert.equal(Object.hasOwn(initial, 'tiles'), false);
+    assert(!seen.has(initial.chaos.type));
+    seen.add(initial.chaos.type);
+    assert.deepEqual(initial.chaos, host.state.match.chaos);
+    await finishReading(players);
+    if (initial.chaos.type === 'extra-life') assert(guest.state.match.progress.every(({ lives }) => lives === 7));
+    if (initial.chaos.type === 'head-start') assert.equal(Object.values(guest.state.match.letters).filter((status) => status === 'hint').length, 1);
+    const answer = [...dictionaryEntries.values()].find(({ riddle }) => riddle === initial.clue.riddle).answer;
+    await guest.ok('guess', { kind: 'word', value: answer });
+    await host.until(({ match }) => match.report);
+    if (round < 3) await host.ok('next');
+  }
+  assert.deepEqual(seen, new Set(selected));
+});
+
+test('Safety Net is consumed before personal Shield and both protect one wrong guess only', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('independent');
+  const [host] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', powerLimit: 1, powerTypes: ['shield'],
+    chaosLimit: 1, chaosTypes: ['safety-net'], rounds: 1 }, { loadouts: [['shield'], []] });
+  await host.ok('power', { power: 'shield' });
+  assert.equal((await host.ok('guess', { kind: 'word', value: 'Wrong answer one' })).protectedMiss, true);
+  assert.equal(host.state.match.powerUps.shield, true);
+  assert.equal((await host.ok('guess', { kind: 'word', value: 'Wrong answer two' })).protectedMiss, true);
+  assert.equal(host.state.match.powerUps.shield, false);
+  assert.equal((await host.ok('guess', { kind: 'word', value: 'Wrong answer three' })).protectedMiss, undefined);
+  await host.until(({ match, self }) => match.progress.find(({ id }) => id === self).lives === 5);
+});
+
+test('Time Rush changes both initial timers while personal Time Boost changes only its owner', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { seconds: 60, rounds: 1, powerLimit: 1, powerTypes: ['time'],
+    chaosLimit: 1, chaosTypes: ['rush'] }, { loadouts: [['time'], []] });
+  assert.equal(host.state.match.deadline - host.state.match.startedAt, 45_000);
+  assert.equal(guest.state.match.deadline - guest.state.match.startedAt, 45_000);
+  await host.ok('power', { power: 'time' });
+  await host.until(({ match }) => match.deadline - match.startedAt === 60_000);
+  assert.equal(guest.state.match.deadline - guest.state.match.startedAt, 45_000);
+});
+
+test('Lucky Round gives both independent boards the same temporary reveal without adding inventory', async (t) => {
+  const { room, setup } = await arcade(t);
+  const players = await room('duel');
+  const [host, guest] = players;
+  await setup(players, { category: 'Cricket', difficulty: 'Easy', rounds: 1, powerLimit: 1, powerTypes: ['letter'],
+    chaosLimit: 1, chaosTypes: ['lucky'] }, { loadouts: [['letter'], []] });
+  assert.deepEqual(host.state.match.chaos, { type: 'lucky', effect: 'letter' });
+  assert.deepEqual(host.state.match.tiles, guest.state.match.tiles);
+  assert.equal(Object.values(host.state.match.letters).filter((status) => status === 'hint').length, 1);
+  assert.deepEqual(guest.state.match.powerUps.inventory, []);
+  assert.equal(host.state.match.powerUps.usedThisRound, false);
+  await host.ok('power', { power: 'letter' });
+  await host.until(({ match }) => match.powerUps.inventory[0].spent);
+  assert.deepEqual(guest.state.match.powerUps.inventory, []);
+});
+
+test('Double Trouble doubles base points and adds manual streak bonuses once', async (t) => {
+  const { room, setup, finishReading } = await arcade(t);
+  const players = await room('shared');
+  const [host, guest] = players;
+  await setup(players, { rounds: 1, source: 'players', streaks: true, chaosLimit: 1, chaosTypes: ['double'] });
+  await host.ok('word', playerWord('Lantern'));
+  await finishReading(players);
+  for (const value of ['L', 'A', 'T']) await guest.ok('guess', { kind: 'letter', value });
+  await guest.ok('guess', { kind: 'word', value: 'Lantern' });
+  const view = await guest.until(({ match }) => match.phase === 'final');
+  assert.equal(view.match.report.find(({ id }) => id === view.self).points, 1850);
+});

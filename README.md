@@ -60,6 +60,19 @@ Online hosts can allow up to three single-use power-ups per player and choose wh
 - **Free Letter** reveals one letter’s occurrences without awarding points or spending a paid hint.
 - **Shield** prevents one life loss from an accepted wrong guess. It expires when the round ends and still counts as spent.
 
+## Chaos modifiers
+
+Hosts can schedule up to three distinct modifiers, independently of personal power-ups. The server assigns each one to a different round and announces it during the reading phase. Each selected modifier occurs once in a normally completed match.
+
+- **Extra Life** adds one to every player’s starting and maximum lives, up to ten. Personal Extra Life can restore a missing life within that round’s cap.
+- **Time Rush** cuts the timer by 25%, with a 30-second minimum. A personal Time Boost can add 15 seconds once to a compatible individual board.
+- **Safety Net** protects each player from one wrong guess. When a personal Shield is also active, Safety Net is used first.
+- **Head Start** reveals one letter. Free Letter later draws from letters with at least one hidden occurrence.
+- **Double Trouble** doubles base round points and adds any earned streak bonuses once.
+- **Lucky Round** applies one compatible host-approved effect equally to all players without changing inventory. It requires an enabled power-up pool with at least one compatible effect.
+
+Head Start and a Lucky Round that can reveal a letter require eligible answers with at least two distinct letters.
+
 ## Scoring
 
 Streak scoring is optional in Solo and online host settings. Consecutive manual letters that reveal at least one position award 50, 100, and 150 bonus points at 3, 5, and 7 guesses. Each threshold pays once per player per round. An accepted incorrect guess resets the active streak. Repeats, full-word solves, hints, and other automatic reveals never increase it.

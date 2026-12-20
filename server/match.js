@@ -6,6 +6,7 @@ import { independentScore } from '../src/scoring.js';
 export { independentScore } from '../src/scoring.js';
 import { answerKey, wordAnswer } from '../src/word-format.js';
 import { createRound } from '../src/round.js';
+import { requiresHeadStartWords, scheduleChaos, supportsHeadStart } from './chaos.js';
 import { powerRestriction } from '../src/party-options.js';
 import { createStreak, updateStreak } from '../src/streaks.js';
 import { drawWord } from '../src/word-history.js';
@@ -41,6 +42,7 @@ export class Match {
     this.settings = { ...settings };
     this.pool = pool;
     this.history = history;
+    this.chaosSchedule = scheduleChaos(settings, secureRandom);
     this.loadouts = new Map(players.map(({ id, loadout }) => [id, {
       selected: [...(loadout ?? [])], used: new Set(),
     }]));
@@ -73,7 +75,11 @@ export class Match {
   setWord(id, word, time = this.now()) {
     requireAction(this.canSet(id) && !this.words.has(id), 'You cannot submit a word now.');
     try {
-      this.words.set(id, validateEntry(word, { requireRiddle: true, maxAnswerLength: 90, minLetters: 3 }));
+      const entry = validateEntry(word, { requireRiddle: true, maxAnswerLength: 90, minLetters: 3 });
+      if (requiresHeadStartWords(this.settings) && !supportsHeadStart(entry)) {
+        throw new Error('Use at least two different letters with the selected Chaos effects.');
+      }
+      this.words.set(id, entry);
     } catch (error) {
       throw new ActionError(error.message);
     }
@@ -89,7 +95,14 @@ export class Match {
   }
 
   prepareReading(time) {
-    const { source, lives, clueMode, readingSeconds, mode } = this.settings;
+    const { source, clueMode, readingSeconds, mode } = this.settings;
+    this.chaos = this.chaosSchedule.get(this.number);
+    const effect = this.chaos?.effect;
+    const lives = this.settings.lives + Number(effect === 'life');
+    this.roundLives = lives;
+    this.roundSeconds = this.chaos?.type === 'rush'
+      ? Math.max(30, Math.ceil(this.settings.seconds * .75))
+      : this.settings.seconds + (effect === 'time' ? 15 : 0);
     const needsFallback = source === 'computer' ||
       (mode === 'duel' ? this.words.size < this.players.length : !this.words.has(this.setter));
     const fallback = needsFallback ? drawWord(this.pool.words, this.history, this.pool.filter, secureRandom) : undefined;
@@ -103,7 +116,7 @@ export class Match {
       const clue = clueFor(answer, custom?.category ?? this.settings.category, clueMode, custom);
       return {
         player, answer, clue, secondary: custom ? custom.secondary : secondaryClue(answer), secondaryRevealed: false,
-        lives, maximumLives: lives, powerUsed: false, shield: false, points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
+        lives, maximumLives: lives, powerUsed: false, shield: false, safetyNet: effect === 'shield', points: 0, correct: 0, attempts: 0, streak: this.settings.streaks ? createStreak() : null, solvedAt: null, misses: new Set(), hintUsed: false, forfeited: false,
       };
     });
     this.words.clear();
@@ -118,7 +131,7 @@ export class Match {
   }
 
   begin(time) {
-    const seconds = this.settings.seconds || UNTIMED_ROUND_LIMIT;
+    const seconds = this.roundSeconds || UNTIMED_ROUND_LIMIT;
     this.startedAt = time;
     this.deadline = time + seconds * 1000;
     for (const entry of this.entries) entry.deadline = this.deadline;
@@ -126,6 +139,18 @@ export class Match {
       for (const entry of this.entries) {
         entry.engine = createRound({ answer: entry.answer, lives: entry.lives, seconds, secondary: entry.secondary, guessRule: this.settings.guessRule },
           { now: this.now, startedAt: time, random: secureRandom });
+      }
+    }
+    if (this.chaos?.effect === 'letter') {
+      if (this.shared) {
+        const hidden = this.hiddenSharedLetters();
+        this.revealed.set(hidden[randomInt(hidden.length)], 'hint');
+      } else {
+        const selected = new Map();
+        for (const entry of this.entries) {
+          const key = answerKey(entry.answer);
+          selected.set(key, entry.engine.revealFreeLetter(time, selected.get(key)));
+        }
       }
     }
     this.phase = 'play';
@@ -154,6 +179,10 @@ export class Match {
   }
 
   consumeProtection(entry) {
+    if (entry.safetyNet) {
+      entry.safetyNet = false;
+      return true;
+    }
     if (!entry.shield) return false;
     entry.shield = false;
     return true;
@@ -232,7 +261,7 @@ export class Match {
     if (!this.shared) {
       const reveals = Boolean(entry.streak) && kind === 'letter' && entry.engine.hasHiddenLetter(value);
       let protectedMiss = false;
-      const outcome = entry.engine.apply(kind, value, time, entry.shield
+      const outcome = entry.engine.apply(kind, value, time, entry.shield || entry.safetyNet
         ? () => { protectedMiss = this.consumeProtection(entry); return protectedMiss; } : undefined);
       const feedback = typeof outcome === 'string' ? outcome : outcome.feedback;
       const streakBonus = updateStreak(entry.streak, feedback, reveals);
@@ -338,6 +367,8 @@ export class Match {
       if (!solved && !timedOut && this.entries.some((entry) => entry.lives && !entry.forfeited)) return;
     } else if (!timedOut && this.entries.some((entry) => !entry.forfeited && entry.engine.snapshot(time).outcome === 'playing')) return;
 
+    const multiplier = this.chaos?.type === 'double' ? 2 : 1;
+    const scoring = { lives: this.roundLives, seconds: this.roundSeconds };
     const rows = this.entries.map((entry) => {
       const { player, engine, answer, forfeited } = entry;
       const stats = this.performance.get(player.id);
@@ -349,13 +380,13 @@ export class Match {
         const outcome = forfeited ? 'forfeit' : state.outcome;
         return {
           id: player.id, answer, outcome, elapsed: state.elapsed, remainingLives: state.remainingLives,
-          accuracy: state.accuracy, points: outcome === 'forfeit' ? 0 : independentScore(state, this.settings) + (entry.streak?.points ?? 0),
+          accuracy: state.accuracy, points: outcome === 'forfeit' ? 0 : multiplier * independentScore(state, scoring) + (entry.streak?.points ?? 0),
         };
       }
       stats.correct += entry.correct;
       stats.attempts += entry.attempts;
       if (entry.solvedAt !== null) stats.fastest = Math.min(stats.fastest ?? Infinity, entry.solvedAt);
-      return { id: player.id, answer, remainingLives: entry.lives, points: entry.points + (entry.streak?.points ?? 0),
+      return { id: player.id, answer, remainingLives: entry.lives, points: multiplier * entry.points + (entry.streak?.points ?? 0),
         accuracy: entry.attempts ? Math.round(100 * entry.correct / entry.attempts) : null,
         outcome: forfeited ? 'forfeit' : entry.lives === 0 ? 'eliminated' : timedOut ? 'timeout' : 'finished' };
     });
@@ -367,6 +398,10 @@ export class Match {
   view(id) {
     const entry = this.entries?.find(({ player }) => player.id === id);
     const base = { phase: this.phase, number: this.number, roundId: this.roundId };
+    if (this.phase === 'reading' || this.phase === 'play') {
+      if (this.chaos) base.chaos = this.chaos;
+      if (this.chaos?.effect === 'life') base.roundLives = this.roundLives;
+    }
     if (this.settings.powerLimit) {
       const { selected, used } = this.loadouts.get(id);
       base.powerUps = {
@@ -396,7 +431,7 @@ export class Match {
       for (const miss of entry.misses) if (miss.startsWith('letter:')) letters[miss.slice(7)] = 'incorrect';
     }
     return {
-      ...base, clue, startedAt: this.startedAt, deadline: this.settings.seconds ? entry?.deadline ?? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
+      ...base, clue, startedAt: this.startedAt, deadline: this.roundSeconds ? entry?.deadline ?? this.deadline : null, spectator, turn: this.turn, turnDeadline: this.turnDeadline,
       turnVersion: this.turnVersion, tiles: this.shared ? this.sharedTiles() : state?.tiles ?? [],
       precisionPositions: this.shared
         ? [...this.precisionPositions].filter((index) => !this.revealed.has(this.answer.toUpperCase()[index]))
@@ -409,7 +444,7 @@ export class Match {
       secondary: entry?.secondaryRevealed ? entry.secondary : state?.secondary ?? null,
       progress: this.entries.map((item) => {
         const current = item.engine?.snapshot();
-        return { id: item.player.id, lives: current?.remainingLives ?? item.lives, points: item.points + (item.streak?.points ?? 0),
+        return { id: item.player.id, lives: current?.remainingLives ?? item.lives, points: item.points * (this.chaos?.type === 'double' ? 2 : 1) + (item.streak?.points ?? 0),
           revealed: current?.tiles.filter((tile) => tile && alphabet.test(tile)).length,
           outcome: item.forfeited ? 'forfeit' : current?.outcome ?? (item.lives ? 'playing' : 'eliminated') };
       }),

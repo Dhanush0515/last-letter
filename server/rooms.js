@@ -7,7 +7,8 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { createWordHistory } from '../src/word-history.js';
 import { buildWordPool } from '../src/word-pool.js';
 import { normalizeWordFilters } from '../src/word-filters.js';
-import { OPTION_LIMITS, POWER_UPS, powerRestriction, validOptions } from '../src/party-options.js';
+import { requiresHeadStartWords, supportsHeadStart } from './chaos.js';
+import { CHAOS_MODIFIERS, OPTION_LIMITS, POWER_UPS, chaosRestriction, powerRestriction, validOptions } from '../src/party-options.js';
 import { CATEGORIES } from '../src/words.js';
 import { AVATARS, MODES, ROUND_COUNTS, TIMER_OPTIONS, LIFE_OPTIONS } from '../src/online-options.js';
 import { ActionError, GRACE, Match, requireAction } from './match.js';
@@ -19,25 +20,30 @@ const UNJOINED_IDLE = 120_000;
 const JOIN_DENIED = "Could not join. Check the room code, space, and whether the match has started.";
 const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const lobbyActions = new Set(['settings', 'ready', 'character', 'kick', 'start']);
-const settingsKeys = new Set(['mode', 'category', 'difficulty', 'categories', 'excludedCategories', 'difficulties', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule', 'streaks', 'powerLimit', 'powerTypes']);
+const settingsKeys = new Set(['mode', 'category', 'difficulty', 'categories', 'excludedCategories', 'difficulties', 'lives', 'seconds', 'rounds', 'source', 'hints', 'readingSeconds', 'clueMode', 'guessRule', 'streaks', 'powerLimit', 'powerTypes', 'chaosLimit', 'chaosTypes']);
 const record = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const guestKey = (name) => name.normalize('NFKC').toLowerCase();
 const defaultSettings = { mode: 'duel', category: CATEGORIES[0], difficulty: 'Medium',
-  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic', streaks: false, powerLimit: 0, powerTypes: [] };
+  lives: 6, seconds: 0, rounds: 3, source: 'computer', hints: true, ...DEFAULT_CLUE_SETTINGS, guessRule: 'classic', streaks: false, powerLimit: 0, powerTypes: [], chaosLimit: 0, chaosTypes: [] };
 
 function settingsFrom(current, input) {
-  const { mode, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit } = { ...current, ...input };
+  const { mode, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, chaosLimit } = { ...current, ...input };
   const filters = normalizeWordFilters(current, input);
-  const powerTypes = powerLimit === 0 && !Object.hasOwn(input, 'powerTypes') ? [] : Object.hasOwn(input, 'powerTypes') ? input.powerTypes : current.powerTypes;
+  const powerTypes = Object.hasOwn(input, 'powerTypes') ? input.powerTypes : powerLimit ? current.powerTypes : [];
+  const chaosTypes = Object.hasOwn(input, 'chaosTypes') ? input.chaosTypes : chaosLimit ? current.chaosTypes : [];
   requireAction(OPTION_LIMITS.includes(powerLimit) &&
     validOptions(powerTypes, Object.keys(POWER_UPS).filter((type) => !powerRestriction(type, { mode, seconds })), powerLimit ? 4 : 0),
     'Invalid or incompatible power-up settings.');
+  const chaosOptions = { mode, seconds, lives, powerLimit, powerTypes };
+  requireAction(OPTION_LIMITS.includes(chaosLimit) &&
+    validOptions(chaosTypes, Object.keys(CHAOS_MODIFIERS).filter((type) => !chaosRestriction(type, chaosOptions)),
+      Math.min(chaosLimit, rounds)), 'Invalid or incompatible Chaos modifiers.');
   requireAction(typeof mode === 'string' && Object.hasOwn(MODES, mode) && filters
     && LIFE_OPTIONS.includes(lives) && TIMER_OPTIONS.includes(seconds) && ROUND_COUNTS.includes(rounds)
     && ['computer', 'players'].includes(source) && typeof hints === 'boolean'
     && READING_SECONDS.includes(readingSeconds) && typeof clueMode === 'string' && Object.hasOwn(CLUE_MODES, clueMode)
     && typeof guessRule === 'string' && Object.hasOwn(GUESS_RULES, guessRule) && typeof streaks === 'boolean', 'Invalid room settings.');
-  return { mode, ...filters, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, powerTypes };
+  return { mode, ...filters, lives, seconds, rounds, source, hints, readingSeconds, clueMode, guessRule, streaks, powerLimit, powerTypes, chaosLimit, chaosTypes };
 }
 
 export function registerRooms(io, { now = () => Math.floor(performance.timeOrigin + performance.now()), tickMs = 250, maxRooms = MAX_ROOMS, trustedHops = 0, onInternalError = () => {} } = {}) {
@@ -260,10 +266,13 @@ export function registerRooms(io, { now = () => Math.floor(performance.timeOrigi
                     customPack = { name: pool.name, words: pool.words, mix: input.customPack.mix };
                   }
                 }
+                const pool = buildWordPool(settings, customPack);
+                requireAction(!requiresHeadStartWords(settings) || pool.words.every(supportsHeadStart),
+                  'Head Start requires every eligible answer to use at least two different letters.');
                 if (JSON.stringify([room.settings, room.customPack]) !== JSON.stringify([settings, customPack])) {
                   room.customPack = customPack;
                   room.settings = settings;
-                  room.pool = buildWordPool(settings, customPack);
+                  room.pool = pool;
                   for (const member of room.players) {
                     member.ready = false;
                     member.loadout = (member.loadout ?? []).filter((type) => settings.powerTypes.includes(type))

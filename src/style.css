@@ -456,3 +456,11 @@ body {
 .power-choices button[data-power-state="available"] { border-color: var(--green); }
 .power-choices button[data-power-state="active"] { border-color: var(--yellow); color: var(--yellow); }
 .power-choices button[data-power-state="spent"] { text-decoration: line-through; }
+
+.chaos-announcement {
+  border: 1px solid var(--lavender);
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.chaos-announcement strong { color: var(--yellow); }
+.chaos-announcement p { margin: .5em 0 0; }
