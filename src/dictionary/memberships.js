@@ -3,7 +3,7 @@ import { indiaVariety } from './india-variety.js';
 export const additionalMemberships = {
   'Indian Content Creators': ['Yashraj Mukhate', 'Dhinchak Pooja'],
   'Fast Food & Snacks': ['Popcorn', 'Pretzel', 'Samosa', 'Pani Puri', 'Sfenj', 'Burrito', 'Banh Mi', 'Pupusa'],
-  'Things Everyone Knows': ['Pencil', 'Toothbrush', 'Mirror', 'Blanket', 'Paper', 'Keyboard', 'Compass', 'Towel'],
+  'Things Everyone Knows': ['Pencil', 'Toothbrush', 'Mirror', 'Blanket', 'Paper', 'Keyboard', 'Compass', 'Towel', 'Door Mat', 'Seat Belt'],
   'Nostalgia & Childhood': ['Mario', 'Wii Sports', 'Channapatna Toys', 'Lego'],
   'Superheroes & Villains': ['Batman', 'Spider-Man', 'Iron Man', 'Black Panther', 'Hulk', 'Captain America', 'Wonder Woman',
     'Superman', 'The Flash', 'Doctor Strange', 'Deadpool', 'Black Widow', 'Magneto', 'Harley Quinn', 'Doctor Doom',
@@ -32,7 +32,7 @@ export const additionalMemberships = {
     'Ngerulmud', 'Yamoussoukro', 'Sri Jayawardenepura Kotte', 'Bandar Seri Begawan', 'New Delhi',
   ],
   'Marvel & DC': ['Batman', 'Spider-Man', 'Iron Man', 'Black Panther', 'The Dark Knight', 'The Avengers'],
-  'Brands & Logos': ['Toyota', 'Honda', 'BMW', 'Tesla', 'Mercedes-Benz'],
+  'Brands & Logos': ['Toyota', 'Honda', 'BMW', 'Tesla', 'Mercedes-Benz', 'YouTube', 'Instagram', 'Decathlon'],
   Pokemon: ['Pokemon'],
   'Everyday Objects': ['Blanket', 'Pencil', 'Paper', 'Compass', 'Thimble', 'Cauldron', 'Hammock',
     'Swatch', 'Dewar', 'Armoire', 'Cufflink', 'Yoke', 'Capstan', 'Soutane', 'Towel'],
