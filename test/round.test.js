@@ -106,7 +106,7 @@ test('dictionary packs cover all difficulties and rotate unique answers', () => 
       }
     }
   }
-  assert.equal(unique.size, 4480);
+  assert.equal(unique.size, 4640);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), unique);
 });
 
