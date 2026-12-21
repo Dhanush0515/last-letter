@@ -11,6 +11,7 @@ function screen({ app, show, menu }, title, markup) {
 
 export function openHelp(context) {
   screen(context, 'HOW TO PLAY', `<div class="guide">
+    <section><h2>Word library</h2><p>Explore 4,000 built-in answers across 50 themed categories, each with a starting riddle and an extra clue.</p></section>
     <section><h2>Guess the answer</h2><p>Type a letter or tap a key. Correct guesses reveal every occurrence. A wrong letter or full-word guess costs a life. Repeating a guess is free. If enabled, spend one life to reveal a letter or an available extra clue. You can pick only one, and need at least two lives.</p></section>
     <section><h2>Streak bonuses</h2><p>When enabled, newly revealed letters earn bonuses at three, five, and seven consecutive correct manual guesses. Each milestone pays once per round. Wrong accepted guesses break the streak. Hints and repeated guesses leave it alone.</p></section>
     <section><h2>Full-word guessing</h2><p>Classic is the default. Precision still charges one life for a wrong guess but reveals exact positions if the normalized answer and guess have the same length. Guess a letter normally to reveal all its copies. Position reveals give no points and leave your paid hint available.</p></section>
