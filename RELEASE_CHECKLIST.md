@@ -1,34 +1,26 @@
-# Last Letter v1.2.0 development checklist
+# Last Letter v1.2.0 release checklist
 
-## Performance and variety checkpoint
+## Release scope
 
-- [x] Reproduce and fix dropped keyboard inputs and validate pending feedback with delayed and lost acknowledgements.
-- [x] Verify persistent Solo rotation, room-level online rotation and rematches.
-- [x] Validate multi-category and multi-difficulty selection and eligible counts.
-- [x] Rebalance familiar answers and validate the production preview.
-- [ ] Verify the checkpoint on Render staging, physical mobile devices, and a screen reader before any public release.
+- [x] Keep the 4,000-answer catalog with 4,000 primary riddles and 4,000 secondary clues, including all 2,102 original answers.
+- [x] Preserve all five game modes, the 35 added categories, and the existing party and performance systems.
+- [x] Set the application and package versions to 1.2.0.
 
-## Full update
+The 10,000-answer expansion is deferred to a future dictionary update.
 
-- [x] Add editable presets and optional streak scoring.
-- [x] Implement single-use personal loadouts and independently scheduled Chaos modifiers.
-- [x] Implement second chance, preset reactions and messages, and spectator predictions.
-- [x] Add all 35 approved categories with selectable pools across all four difficulties.
-- [ ] Reach 10,000 uniquely identified answers with complete, genuine clues.
-- [ ] Run full release validation and review approval for release actions.
+## Verification
 
-## Prior v1.1 content gates
+- [x] Pass the full automated regression suite, including keyboard processing, rotation, power-ups, Chaos, and Second Chance.
+- [x] Pass the strict clue audit, production build, and local health check.
+- [x] Verify desktop and touch-emulated mobile layouts in Chromium.
 
-- [x] Preserve the v1.0.0 release and the existing reading phase.
-- [x] Implement the paid hint choice, rich custom pack compatibility, and validated player-selected riddles.
-- [x] Implement and test Precision Guessing in Solo, 1v1, and all three Party modes.
-- [x] Keep all 2,102 built-in answers and audit submitted clue pairs.
-- [x] Complete the original clue catalog. The strict clue audit passed with 2,102/2,102 original answers and 2,198/2,198 answers overall.
-- [x] Add Cricket and IPL, with 48 complete answers per category and coverage across all five game modes.
-- [x] Carry the preceding category expansion into the full v1.2 plan.
-- [ ] Repeat the full automated, production browser, and multiplayer regression checks against the release candidate.
-- [ ] Validate a real Render staging match over HTTPS and WebSocket.
-- [ ] Test on physical mobile hardware and with a manual screen-reader pass.
-- [ ] Review and approve the merge, tag, and public deployment.
+GitHub Actions on Node 22 and 24 must pass before the release pull request is marked ready for review.
 
-See [PROGRESS.md](PROGRESS.md) for checkpoints and [deployment and rollback instructions](README.md#deployment-and-rollback). The v1.0 public deployment is unchanged.
+## Before public release
+
+- [ ] Play a real match on Render staging over HTTPS and WebSocket, including reconnect.
+- [ ] Run physical mobile checks for tap targets, on-screen keyboard and riddle revisits.
+- [ ] Run a manual screen-reader pass for reading, play and results.
+- [ ] Review the release PR and approve merge, tagging and deployment.
+
+See the [progress log](PROGRESS.md) and [deployment and rollback instructions](README.md#deployment-and-rollback).

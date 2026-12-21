@@ -132,4 +132,50 @@
 - Familiar culture and gadgets batch. Added 100 unique pairs in Pokemon, Brands & Logos, Nostalgia & Childhood, Technology & Gadgets, and Things Everyone Knows. Eligible pools are 41, 48, 64, 48, and 50 respectively. There are now 3,406 unique answers with 3,406 starting riddles and 3,406 secondary clues (100% coverage), including all 2,102 original answers. Difficulty counts are 1,081 Easy, 1,022 Medium, 729 Hard, and 574 Nightmare.
 - Next, deepen Indian History, Indian Cinema, Marvel & DC, Mythical Creatures, and Gaming Characters. There are 6,594 clue pairs left to add. Keep the standalone numbered clue files and run `npm run audit:clues -- --strict --categories` plus the focused dictionary, clue audit, and word history tests after the next batch.
 - History and storytelling batch. Added 100 complete pairs to Indian History, Indian Cinema, Marvel & DC, Mythical Creatures, and Gaming Characters. These pools now contain 41, 72, 46, 50, and 46 eligible answers respectively. The catalog has 3,506 unique answers and 7,012 genuine clues (100% coverage), preserving all 2,102 originals and both Cricket and IPL. Difficulty counts are 1,131 Easy, 1,057 Medium, 739 Hard, and 579 Nightmare.
-- Resume with another reviewed 100-pair batch across the smallest pools, prioritizing Indian History, YouTubers & Streamers, Gaming Slang, Social Media, and Music & Artists. There are 6,494 complete pairs remaining to reach 10,000. Register the batch in the category and riddle sources, run `npm run audit:clues -- --strict --categories` and `node --test test/clue-audit.test.js test/dictionary-audit.test.js test/word-history.test.js`, then commit and push. Leave the version at `1.2.0-dev.0` until the dictionary and release checks are complete.
+
+## v1.2.0 release preparation
+
+- The first release review used the 3,506-answer catalog from PR #7, with 7,012 authored clues. The revised release results are below. The 10,000-answer expansion is deferred to a future dictionary update.
+- PR #7 was already merged at `df55d88`. The release version and documentation use a follow-up branch from that merge.
+- All 105 automated tests passed, covering Solo, 1v1 and all three Party modes, word rotation, power-ups, Chaos, and Second Chance. The strict clue audit, production build, local `/health`, and dependency audit passed.
+- Chromium passed desktop and touch-emulated layout checks at 1,280 px and 320 px. With 180 ms added acknowledgement latency all five rapid keys were delivered in order. Feedback p95 was 13.30 ms, and underlying acknowledgement p95 was 11.32 ms before the artificial delay. Lost-acknowledgement recovery and Solo history across reload and reset passed.
+- Render staging over HTTPS and WebSocket, physical mobile checks, and a manual screen-reader pass remain pending before public release.
+
+## Revised release scope
+
+- Target exactly 4,000 canonical answers and 8,000 authored clues. The new audit baseline was 3,506 answers. PR #8 returns to draft during the expansion.
+- Expand television, music, social media, gaming slang and emoji pools. The catalog now contains 3,606 unique answers and 7,212 authored clues. The strict audit and nine focused tests passed.
+- Expand Kannada, Karnataka, Indian history and snack pools. The catalog now contains 3,706 unique answers and 7,412 authored clues. The strict audit and nine focused tests passed.
+- Expand creator, internet slang, Indian meme and childhood pools. The catalog now contains 3,806 unique answers and 7,612 authored clues. The strict audit and nine focused tests passed.
+- Expand cricket culture, games, Indian cinema and everyday knowledge pools. The catalog now contains 3,906 unique answers and 7,812 authored clues. The strict audit and nine focused tests passed.
+- Complete the 4,000-answer release catalog. The catalog now contains 4,000 unique answers and 8,000 authored clues. The strict audit and nine focused tests passed.
+
+### Final v1.2.0 catalog
+
+The five release batches added 494 canonical answers and 988 clues. The strict audit counts 4,000 primary riddles and 4,000 secondary clues, with zero missing. All 2,102 original answers and all 35 additional categories remain. Difficulty totals are 1,378 Easy, 1,230 Medium, 788 Hard, and 604 Nightmare. Of the 494 additions, 420 (85.0%) are Easy or Medium.
+
+| Priority pool | Eligible answers |
+| --- | ---: |
+| Gen Z Slang | 74 |
+| Indian Memes | 61 |
+| Kannada Memes & Slang | 60 |
+| Cricket Memes & Nicknames | 61 |
+| YouTubers & Streamers | 60 |
+| Indian Content Creators | 62 |
+| Gaming Characters | 66 |
+| Gaming Slang | 60 |
+| Social Media | 60 |
+| Music & Artists | 60 |
+| Popular TV & Netflix Shows | 50 |
+| Indian Cinema | 92 |
+| Kannada Cinema | 60 |
+| Karnataka Special | 64 |
+| Indian History | 61 |
+| Fast Food & Snacks | 68 |
+| Nostalgia & Childhood | 84 |
+| Things Everyone Knows | 70 |
+| Emoji Phrases | 60 |
+
+Run `npm run audit:clues -- --strict --categories` for all pools and their difficulty counts. Pool sizes include shared memberships. Mixed counts each canonical answer once.
+
+Final local validation passed all 105 automated tests, including all five modes, online rotation and rematches, power-up consumption, distinct Chaos scheduling, Second Chance and traditional play. The strict audit, production build, local `/health` and dependency audit passed. Chromium checks covered 320 px touch and 1,280 px desktop layouts, filtered pools, Solo reload and reset, private power-up loadouts, a Chaos announcement and Second Chance. Five rapid keypresses were delivered in order with a simulated 180 ms acknowledgement delay and recovered after an intentionally lost acknowledgement. Feedback p95 was 11.30 ms and underlying acknowledgement p95 was 15.87 ms. The browser requested one selected clue batch in Solo and none on online entry.

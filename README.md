@@ -1,8 +1,8 @@
 # Last Letter
 
-Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 50 themed categories contain 3,506 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
+Last Letter is a retro arcade Hangman game. Play solo, invite a friend to 1v1, or start a Party room for up to six players. The 50 themed categories contain 4,000 distinct words and titles across four difficulties. Mixed Categories draws from all themed categories.
 
-The Party & Performance Update is in development (`1.2.0-dev.0`). All 3,506 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the current checkpoint.
+The Party & Performance Update (`1.2.0`) includes 8,000 authored clues. The 10,000-answer expansion is planned for a future dictionary update. All 4,000 answers, including all 2,102 original answers, have an authored starting riddle and a secondary clue. See [PROGRESS.md](PROGRESS.md) for the release counts and validation.
 
 ## Local development
 
