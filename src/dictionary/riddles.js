@@ -1,3 +1,4 @@
+import { fortyFirstBatch } from './riddles-batch-41.js';
 import { fortiethBatch } from './riddles-batch-40.js';
 import { thirtyNinthBatch } from './riddles-batch-39.js';
 import { thirtyEighthBatch } from './riddles-batch-38.js';
@@ -39,5 +40,5 @@ import { fourthBatch } from './riddles-batch-04.js';
 import { thirdBatch } from './riddles-batch-03.js';
 import { nextBatch } from './riddles-batch-02.js';
 
-export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch, twentyThirdBatch, twentyFourthBatch, twentyFifthBatch, twentySixthBatch, twentySeventhBatch, twentyEighthBatch, twentyNinthBatch, thirtiethBatch, thirtyFirstBatch, thirtySecondBatch, thirtyThirdBatch, thirtyFourthBatch, thirtyFifthBatch, thirtySixthBatch, thirtySeventhBatch, thirtyEighthBatch, thirtyNinthBatch, fortiethBatch];
+export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch, twentyThirdBatch, twentyFourthBatch, twentyFifthBatch, twentySixthBatch, twentySeventhBatch, twentyEighthBatch, twentyNinthBatch, thirtiethBatch, thirtyFirstBatch, thirtySecondBatch, thirtyThirdBatch, thirtyFourthBatch, thirtyFifthBatch, thirtySixthBatch, thirtySeventhBatch, thirtyEighthBatch, thirtyNinthBatch, fortiethBatch, fortyFirstBatch];
 export const writtenClues = Object.assign({}, ...clueBatches);
