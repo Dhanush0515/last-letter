@@ -1,3 +1,13 @@
+import { fiftiethBatch } from './riddles-batch-50.js';
+import { fortyNinthBatch } from './riddles-batch-49.js';
+import { fortyEighthBatch } from './riddles-batch-48.js';
+import { fortySeventhBatch } from './riddles-batch-47.js';
+import { fortySixthBatch } from './riddles-batch-46.js';
+import { fortyFifthBatch } from './riddles-batch-45.js';
+import { fortyFourthBatch } from './riddles-batch-44.js';
+import { fortyThirdBatch } from './riddles-batch-43.js';
+import { fortySecondBatch } from './riddles-batch-42.js';
+import { fortyFirstBatch } from './riddles-batch-41.js';
 import { fortiethBatch } from './riddles-batch-40.js';
 import { thirtyNinthBatch } from './riddles-batch-39.js';
 import { thirtyEighthBatch } from './riddles-batch-38.js';
@@ -39,5 +49,5 @@ import { fourthBatch } from './riddles-batch-04.js';
 import { thirdBatch } from './riddles-batch-03.js';
 import { nextBatch } from './riddles-batch-02.js';
 
-export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch, twentyThirdBatch, twentyFourthBatch, twentyFifthBatch, twentySixthBatch, twentySeventhBatch, twentyEighthBatch, twentyNinthBatch, thirtiethBatch, thirtyFirstBatch, thirtySecondBatch, thirtyThirdBatch, thirtyFourthBatch, thirtyFifthBatch, thirtySixthBatch, thirtySeventhBatch, thirtyEighthBatch, thirtyNinthBatch, fortiethBatch];
+export const clueBatches = [firstBatch, nextBatch, thirdBatch, fourthBatch, fifthBatch, sixthBatch, seventhBatch, eighthBatch, ninthBatch, tenthBatch, eleventhBatch, twelfthBatch, thirteenthBatch, fourteenthBatch, fifteenthBatch, sixteenthBatch, seventeenthBatch, eighteenthBatch, nineteenthBatch, twentiethBatch, twentyFirstBatch, twentySecondBatch, twentyThirdBatch, twentyFourthBatch, twentyFifthBatch, twentySixthBatch, twentySeventhBatch, twentyEighthBatch, twentyNinthBatch, thirtiethBatch, thirtyFirstBatch, thirtySecondBatch, thirtyThirdBatch, thirtyFourthBatch, thirtyFifthBatch, thirtySixthBatch, thirtySeventhBatch, thirtyEighthBatch, thirtyNinthBatch, fortiethBatch, fortyFirstBatch, fortySecondBatch, fortyThirdBatch, fortyFourthBatch, fortyFifthBatch, fortySixthBatch, fortySeventhBatch, fortyEighthBatch, fortyNinthBatch, fiftiethBatch];
 export const writtenClues = Object.assign({}, ...clueBatches);

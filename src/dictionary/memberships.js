@@ -55,6 +55,10 @@ export const additionalMemberships = {
 };
 
 export const spellingAliases = {
+  Aapthamitra: ['Apthamitra'],
+  'Mysuru Dasara': ['Mysore Dasara'],
+  'Port Blair': ['Sri Vijaya Puram'],
+  'Qutb Minar': ['Qutub Minar'],
   'Rise Roar Revolt': ['RRR'],
   Bengaluru: ['Bangalore'],
   Mangaluru: ['Mangalore'],
