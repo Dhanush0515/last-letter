@@ -1,3 +1,4 @@
+import { megaCultureLanguage } from '../src/dictionary/mega-culture-language.js';
 import { megaFandomFamiliar } from '../src/dictionary/mega-fandom-familiar.js';
 import { megaRegionalSports } from '../src/dictionary/mega-regional-sports.js';
 import { megaPopCulture } from '../src/dictionary/mega-pop-culture.js';
@@ -32,7 +33,7 @@ import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/wor
 
 test('every source answer is unique, ASCII-playable and solvable through letter guesses', () => {
   const marked = new Set();
-  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease, internetRelease, arcadeRelease, finalRelease, megaFamiliar, megaPopCulture, megaRegionalSports, megaFandomFamiliar];
+  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease, internetRelease, arcadeRelease, finalRelease, megaFamiliar, megaPopCulture, megaRegionalSports, megaFandomFamiliar, megaCultureLanguage];
   for (const source of sources) {
     if (source === cricket) assert.equal(marked.size, 2102);
     if (source === india) assert.equal(marked.size, 2198);
@@ -62,7 +63,7 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
       }
     }
   }
-  assert.equal(marked.size, 4640);
+  assert.equal(marked.size, 4800);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
 });
 
@@ -74,5 +75,5 @@ test('difficulty adjustments keep familiar clues accessible and specialized entr
   assert.equal(tiers('General English', 'Polybutene'), 3);
   assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
   assert.equal(tiers('Movies', 'Jurassic Park'), 0);
-  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1698, 1454, 852, 636]);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1778, 1510, 868, 644]);
 });
