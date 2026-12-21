@@ -1,3 +1,4 @@
+import { regionalRelease } from './dictionary/regional-release.js';
 import { releaseVariety } from './dictionary/release-variety.js';
 import { storyVariety } from './dictionary/story-variety.js';
 import { familiarVariety } from './dictionary/familiar-variety.js';
@@ -42,7 +43,7 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety]) {
+for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease]) {
   for (const [category, levels] of Object.entries(source)) {
     const pool = named[category] ??= DIFFICULTIES.map(() => []);
     for (const [index, level] of levels.entries()) {

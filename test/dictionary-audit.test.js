@@ -1,3 +1,4 @@
+import { regionalRelease } from '../src/dictionary/regional-release.js';
 import { releaseVariety } from '../src/dictionary/release-variety.js';
 import { storyVariety } from '../src/dictionary/story-variety.js';
 import { familiarVariety } from '../src/dictionary/familiar-variety.js';
@@ -24,7 +25,7 @@ import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/wor
 
 test('every source answer is unique, ASCII-playable and solvable through letter guesses', () => {
   const marked = new Set();
-  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety];
+  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease];
   for (const source of sources) {
     if (source === cricket) assert.equal(marked.size, 2102);
     if (source === india) assert.equal(marked.size, 2198);
@@ -54,7 +55,7 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
       }
     }
   }
-  assert.equal(marked.size, 3606);
+  assert.equal(marked.size, 3706);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
 });
 
@@ -66,5 +67,5 @@ test('difficulty adjustments keep familiar clues accessible and specialized entr
   assert.equal(tiers('General English', 'Polybutene'), 3);
   assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
   assert.equal(tiers('Movies', 'Jurassic Park'), 0);
-  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1181, 1092, 749, 584]);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1231, 1127, 759, 589]);
 });
