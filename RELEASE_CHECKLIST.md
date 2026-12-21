@@ -2,7 +2,7 @@
 
 ## Release scope
 
-- [x] Keep the 3,706-answer catalog with 3,706 primary riddles and 3,706 secondary clues, including all 2,102 original answers.
+- [x] Keep the 3,806-answer catalog with 3,806 primary riddles and 3,806 secondary clues, including all 2,102 original answers.
 - [x] Preserve all five game modes, the 35 added categories, and the existing party and performance systems.
 - [ ] Set the application and package versions to 1.2.0.
 
