@@ -82,7 +82,7 @@ test('dictionary packs cover all difficulties and rotate unique answers', () => 
   for (const category of CATEGORIES) {
     for (const [index, difficulty] of DIFFICULTIES.entries()) {
       const pack = WORD_PACKS[category][index];
-      if (category === 'Cricket' || category === 'IPL') assert.equal(pack.length, 12);
+      if (category === 'Cricket' || category === 'IPL') assert(pack.length >= 12);
       else if (['Football', 'Automobiles & Motorsport', 'Computers & Programming'].includes(category)) assert(pack.length >= 8);
       else if (['Marvel & DC', 'Brands & Logos', 'Pokemon', 'Everyday Objects', 'Mythical Creatures',
         'Music & Artists', 'Professions', 'Countries & Capitals', 'Celebrities', 'Technology & Gadgets',
@@ -106,7 +106,7 @@ test('dictionary packs cover all difficulties and rotate unique answers', () => 
       }
     }
   }
-  assert.equal(unique.size, 4320);
+  assert.equal(unique.size, 4480);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), unique);
 });
 

@@ -5,6 +5,7 @@ import { io as connect } from 'socket.io-client';
 import { createArcade } from '../server/index.js';
 import { dictionaryEntries } from '../src/clues.js';
 import { independentScore } from '../server/match.js';
+import { WORD_PACKS } from '../src/words.js';
 
 const submittedWords = {
   'Secret Alpha': 'I go first in a hidden sequence.',
@@ -735,7 +736,7 @@ test('shared rooms consume ten words without repetition and retain the cycle thr
   const [host, guest] = players;
   const settings = { category: 'IPL', difficulty: 'Easy', rounds: 10 };
   await setup(players, settings, { holdReading: true });
-  assert.equal(host.state.eligibleCount, 12);
+  assert.equal(host.state.eligibleCount, WORD_PACKS.IPL[0].length);
   const answers = new Set();
   for (let index = 0; index < 12; index++) {
     const reading = await guest.until(({ match }) => match.phase === 'reading');
@@ -762,7 +763,7 @@ test('host filters validate locally supplied selections and select only eligible
   await host.reject('settings', { settings: { categories: ['Cricket'], excludedCategories: ['Cricket'] } }, /invalid/i);
   await setup(players, { categories: ['Cricket', 'IPL'], excludedCategories: ['Cricket'],
     difficulties: ['Easy', 'Hard'] }, { holdReading: true });
-  assert.equal(host.state.eligibleCount, 24);
+  assert.equal(host.state.eligibleCount, WORD_PACKS.IPL[0].length + WORD_PACKS.IPL[2].length);
   assert.deepEqual(guest.state.settings.difficulties, ['Easy', 'Hard']);
   const entry = [...dictionaryEntries.values()].find(({ riddle }) => riddle === guest.state.match.clue.riddle);
   assert.equal(entry?.category, 'IPL');

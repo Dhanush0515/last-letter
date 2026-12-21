@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWordHistory, drawWord, savedWordHistory } from '../src/word-history.js';
 import { buildWordPool, poolDescription } from '../src/word-pool.js';
+import { CANONICAL_ANSWERS, WORD_PACKS } from '../src/words.js';
+
 
 test('draws in complete cycles, reshuffles and avoids a repeat at each cycle boundary', () => {
   const pool = Array.from({ length: 10 }, (_, index) => `Word ${index}`);
@@ -39,26 +41,29 @@ test('custom pool replacement and mixing keep difficulty and deduplicate answers
   assert.deepEqual(replacement.words, [words[0]]);
   assert.match(poolDescription(replacement.words.length, 10), /1 eligible.*smaller than the match/);
   const mixed = buildWordPool(settings, { ...pack, mix: true });
-  assert.equal(mixed.words.length, 12);
+  assert.equal(mixed.words.length, WORD_PACKS.Cricket[0].length);
   assert.deepEqual(mixed.words[0], words[0]);
   assert.equal(buildWordPool({ ...settings, difficulty: 'Hard' }, pack).customFallback, true);
 });
 
 test('category and difficulty filters build one distinct eligible pool with exclusions', () => {
   const combined = buildWordPool({ categories: ['Cricket', 'IPL'], difficulties: ['Easy', 'Hard'] });
-  assert.equal(combined.words.length, 48);
+  assert.equal(combined.words.length, new Set([0, 2].flatMap((tier) => [
+    ...WORD_PACKS.Cricket[tier], ...WORD_PACKS.IPL[tier],
+  ])).size);
   assert(combined.words.includes('Batting'));
   assert(combined.words.includes('Mumbai Indians'));
   assert(combined.words.includes('Bodyline'));
   assert(!combined.words.includes('Purple Cap'));
   const excluded = buildWordPool({ categories: ['Mixed Categories'], excludedCategories: ['IPL'],
     difficulties: ['Easy', 'Medium', 'Hard', 'Nightmare'] });
-  assert.equal(excluded.words.length, 4273);
+  assert.equal(excluded.words.length, [...CANONICAL_ANSWERS.values()]
+    .filter(({ categories }) => categories.some((category) => category !== 'IPL')).length);
   assert(!excluded.words.includes('Mumbai Indians'));
   assert(excluded.words.includes('Virat Kohli'));
   assert.equal(new Set(excluded.words).size, excluded.words.length);
   const legacy = buildWordPool({ category: 'IPL', difficulty: 'Easy' });
-  assert.equal(legacy.words.length, 12);
+  assert.equal(legacy.words.length, WORD_PACKS.IPL[0].length);
   assert.equal(buildWordPool({ categories: ['IPL'], excludedCategories: ['IPL'], difficulties: ['Easy'] }).words.length, 0);
 });
 
