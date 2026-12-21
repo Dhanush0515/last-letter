@@ -230,34 +230,41 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
         <input class="copy-fallback" aria-label="Invitation to copy" readonly hidden>
       </div>
       ${cards()}
-      <label>Hangman character<select id="room-character">${characterOptions(state.players.find(({ id }) => id === state.self).character)}</select></label>
+      <label class="lobby-character">Hangman character<select id="room-character">${characterOptions(state.players.find(({ id }) => id === state.self).character)}</select></label>
       <form id="online-settings">
         <fieldset class="settings" ${host ? '' : 'disabled'}>
           <legend>Match settings</legend>
-          <label>Preset<select data-party-preset>
-            <option value="">Custom</option>
-            ${Object.entries(PARTY_PRESETS).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join('')}
-          </select></label>
-          <label>Game mode<select name="mode">${options(Object.keys(MODES), settings.mode, (key) => MODES[key])}</select></label>
+          <div class="setup-fields setup-identity">
+            <label>Preset<select data-party-preset>
+              <option value="">Custom</option>
+              ${Object.entries(PARTY_PRESETS).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join('')}
+            </select></label>
+            <label>Game mode<select name="mode">${options(Object.keys(MODES), settings.mode, (key) => MODES[key])}</select></label>
+          </div>
           ${wordFilterControls(settings)}
           <label>Wrong-guess limit<select name="lives">${options(LIFE_OPTIONS, settings.lives)}</select></label>
           <label>Round timer<select name="seconds">${options(TIMER_OPTIONS, settings.seconds, (s) => s ? `${s}s` : 'Off')}</select></label>
-          <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
-          ${clueSettings(settings)}
           <label>Rounds<select name="rounds">${options(ROUND_COUNTS, settings.rounds)}</select></label>
-          <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
-            key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
+          <details class="word-filter-panel setup-advanced" id="host-round-options">
+            <summary>Round and word pack options</summary>
+            <div class="setup-fields">
+              <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
+              ${clueSettings(settings)}
+              <label>Secret words<select name="source">${options(['computer', 'players'], settings.source, (key) =>
+                key === 'computer' ? 'Computer-selected' : 'Player-selected')}</select></label>
+              <label>Second Chance<select name="secondChance">${options(['on', 'off'], settings.secondChance ? 'on' : 'off')}</select></label>
+              <label>Streak scoring<select name="streaks">${options(['on', 'off'], settings.streaks ? 'on' : 'off')}</select></label>
+              <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
+              ${host ? `<label>Custom word pack<select name="pack">
+                <option value="">Built-in only</option>
+                ${state.customPack ? `<option value="current" selected>Current: ${escapeHtml(state.customPack.name)} (${state.customPack.count})</option>` : ''}
+                ${packOptions()}
+              </select></label>
+              <label>Mix with built-in category<select name="mix">${options(['no', 'yes'], state.customPack?.mix ? 'yes' : 'no')}</select></label>` : ''}
+            </div>
+          </details>
           ${powerSettings(settings)}
           ${chaosSettings(settings)}
-          <label>Second Chance<select name="secondChance">${options(['on', 'off'], settings.secondChance ? 'on' : 'off')}</select></label>
-          <label>Streak scoring<select name="streaks">${options(['on', 'off'], settings.streaks ? 'on' : 'off')}</select></label>
-          <label>Hints<select name="hints">${options(['on', 'off'], settings.hints ? 'on' : 'off')}</select></label>
-          ${host ? `<label>Custom word pack<select name="pack">
-            <option value="">Built-in only</option>
-            ${state.customPack ? `<option value="current" selected>Current: ${escapeHtml(state.customPack.name)} (${state.customPack.count})</option>` : ''}
-            ${packOptions()}
-          </select></label>
-          <label>Mix with built-in category<select name="mix">${options(['no', 'yes'], state.customPack?.mix ? 'yes' : 'no')}</select></label>` : ''}
         </fieldset>
         ${!host && state.customPack ? `<p>Custom pack: ${escapeHtml(state.customPack.name)} · ${state.customPack.count} entries${state.customPack.mix ? ' + built-in category' : ''}</p>` : ''}
         <p id="online-pool-count" role="status"></p>
@@ -493,8 +500,12 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const form = root.querySelector('#online-settings');
     if (!form) return;
     const result = form.querySelector('#online-pool-count');
+    const showPool = (count, rounds, fallback) => {
+      result.textContent = poolDescription(count, rounds, fallback);
+      result.classList.toggle('pool-warning', !count || count < rounds || fallback);
+    };
     if (state.host !== state.self) {
-      result.textContent = poolDescription(state.eligibleCount, state.settings.rounds, state.customFallback);
+      showPool(state.eligibleCount, state.settings.rounds, state.customFallback);
       return;
     }
     const inputs = new FormData(form);
@@ -506,19 +517,21 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const submit = form.querySelector('#save-room-settings');
     submit.disabled = !normalized;
     if (!normalized) {
-      result.textContent = poolDescription(0);
+      showPool(0);
       return;
     }
     if (packId === 'current') {
       const matchesSaved = JSON.stringify(normalized) === JSON.stringify(normalizeWordFilters(state.settings));
-      result.textContent = matchesSaved && mix === state.customPack.mix
-        ? poolDescription(state.eligibleCount, rounds, state.customFallback)
-        : 'Save settings to check the room pack’s eligible answer count.';
+      if (matchesSaved && mix === state.customPack.mix) showPool(state.eligibleCount, rounds, state.customFallback);
+      else {
+        result.textContent = 'Save settings to check the room pack’s eligible answer count.';
+        result.classList.add('pool-warning');
+      }
       return;
     }
     const pack = getPacks().find(({ id }) => id === packId);
     const pool = buildWordPool(filters, pack && { ...pack, mix });
-    result.textContent = poolDescription(pool.words.length, rounds, pool.customFallback);
+    showPool(pool.words.length, rounds, pool.customFallback);
   }
 
   function render() {
@@ -542,8 +555,8 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
     const filterDraft = oldFilterForm && state?.host === state?.self ? selectedWordFilters(oldFilterForm) : null;
     const powerDraft = filterDraft ? new FormData(oldFilterForm).getAll('powerTypes') : null;
     const chaosDraft = filterDraft ? new FormData(oldFilterForm).getAll('chaosTypes') : null;
-    const powerOpen = oldFilterForm?.querySelector('#host-power-settings').open ?? false;
-    const chaosOpen = oldFilterForm?.querySelector('#host-chaos-settings').open ?? false;
+    const openSections = new Set([...oldFilterForm?.querySelectorAll('details[id][open]') ?? []].map(({ id }) => id));
+    const filterScroll = oldFilterForm?.querySelector('.filter-groups').scrollTop ?? 0;
     const oldLoadout = same ? root.querySelector('#online-loadout') : null;
     const loadoutDraft = oldLoadout?.querySelector('fieldset:enabled') ? new FormData(oldLoadout).getAll('loadout') : null;
     const filterSearch = oldFilterForm?.querySelector('[data-category-search]').value ?? '';
@@ -567,13 +580,13 @@ export function openOnline({ app, show, menu, mode, invite = '' }) {
       }
       bindFilterControls(filterForm);
       syncPartySettings(filterForm);
-      filterForm.querySelector('#host-power-settings').open = powerOpen;
-      filterForm.querySelector('#host-chaos-settings').open = chaosOpen;
+      for (const section of filterForm.querySelectorAll('details[id]')) section.open = openSections.has(section.id);
       if (filterOpen || filterSearch) {
         filterForm.querySelector('details.word-filter-panel').open = filterOpen;
         const search = filterForm.querySelector('[data-category-search]');
         search.value = filterSearch;
         search.dispatchEvent(new Event('input', { bubbles: true }));
+        filterForm.querySelector('.filter-groups').scrollTop = filterScroll;
       }
     }
     if (loadoutDraft && root.querySelector('#online-loadout fieldset:enabled')) {

@@ -31,25 +31,26 @@ export function wordFilterControls(settings) {
       <legend>${group}</legend>
       ${visible.map((name) =>
         `<div class="filter-row" data-category-name="${name}">
-          <label><input type="checkbox" name="categories" value="${name}" ${include(name)}> ${name}</label>
-          <label><input type="checkbox" name="excludedCategories" value="${name}" aria-label="Exclude ${name}" ${exclude(name)}> Exclude</label>
+          <label class="filter-include"><input type="checkbox" name="categories" value="${name}" ${include(name)}><span>${name}</span></label>
+          <label class="filter-exclude"><input type="checkbox" name="excludedCategories" value="${name}" aria-label="Exclude ${name}" ${exclude(name)}><span>Exclude</span></label>
         </div>`).join('')}
     </fieldset>`;
   }).join('');
   return `<details class="word-filter-panel">
     <summary><span data-category-summary></span></summary>
     <div class="filter-tools">
-      <label>Search categories<input type="search" data-category-search autocomplete="off"></label>
+      <label>Search categories<input type="search" id="category-search" data-category-search placeholder="Find a category" autocomplete="off"></label>
       <button type="button" class="online-button" data-select-categories="all">Select all</button>
       <button type="button" class="online-button" data-select-categories="none">Clear all</button>
     </div>
     <div class="filter-groups">${categoryRows}</div>
+    <p class="filter-empty" data-category-empty role="status" hidden>No categories match your search.</p>
   </details>
-  <fieldset class="word-filter-panel">
+  <fieldset class="word-filter-panel difficulty-panel">
     <legend>Difficulty</legend>
     <div class="filter-options">
-      ${DIFFICULTIES.map((name) => `<label><input type="checkbox" name="difficulties" value="${name}" ${difficulties.includes(name) ? 'checked' : ''}> ${name}</label>`).join('')}
-      <label><input type="checkbox" data-mixed-difficulty ${difficulties.length === DIFFICULTIES.length ? 'checked' : ''}> Mixed</label>
+      ${DIFFICULTIES.map((name) => `<label><input type="checkbox" name="difficulties" value="${name}" ${difficulties.includes(name) ? 'checked' : ''}><span>${name}</span></label>`).join('')}
+      <label><input type="checkbox" id="mixed-difficulty" data-mixed-difficulty ${difficulties.length === DIFFICULTIES.length ? 'checked' : ''}><span>Mixed</span></label>
     </div>
   </fieldset>`;
 }
@@ -66,10 +67,10 @@ export function selectedWordFilters(form) {
 export function refreshFilterControls(form) {
   const selected = [...form.querySelectorAll('[name=categories]:checked')].map(({ value }) => value);
   const excluded = new Set([...form.querySelectorAll('[name=excludedCategories]:checked')].map(({ value }) => value));
-  const count = selected.filter((name) => !excluded.has(name)).length;
-  const summary = selected.filter((name) => !excluded.has(name));
+  const included = selected.filter((name) => !excluded.has(name));
+  const count = included.length;
   form.querySelector('[data-category-summary]').textContent = count === NAMED_CATEGORIES.length
-    ? 'Categories · All' : count === 1 ? `Categories · ${summary[0]}` : `Categories · ${count} selected`;
+    ? `Categories · All ${count}` : count === 1 ? `Categories · ${included[0]}` : `Categories · ${count} selected`;
   const mixed = form.querySelector('[data-mixed-difficulty]');
   mixed.checked = form.querySelectorAll('[name=difficulties]:checked').length === DIFFICULTIES.length;
 }
@@ -84,6 +85,8 @@ export function bindFilterControls(form) {
       }
       group.hidden = !group.querySelector('[data-category-name]:not([hidden])');
     }
+    form.querySelector('[data-category-empty]').hidden = Boolean(form.querySelector('[data-category-group]:not([hidden])'));
+    form.querySelector('.filter-groups').scrollTop = 0;
   });
   form.addEventListener('click', ({ target }) => {
     if (!target.matches('[data-select-categories]')) return;
