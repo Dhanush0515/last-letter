@@ -1,3 +1,4 @@
+import { megaCreatorsScreen } from '../src/dictionary/mega-creators-screen.js';
 import { megaLocalPlayers } from '../src/dictionary/mega-local-players.js';
 import { megaEverydayScreen } from '../src/dictionary/mega-everyday-screen.js';
 import { megaCultureLanguage } from '../src/dictionary/mega-culture-language.js';
@@ -35,7 +36,7 @@ import { CATEGORIES, DIFFICULTIES, MIXED_CATEGORY, WORD_PACKS } from '../src/wor
 
 test('every source answer is unique, ASCII-playable and solvable through letter guesses', () => {
   const marked = new Set();
-  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease, internetRelease, arcadeRelease, finalRelease, megaFamiliar, megaPopCulture, megaRegionalSports, megaFandomFamiliar, megaCultureLanguage, megaEverydayScreen, megaLocalPlayers];
+  const sources = [original, topics, { 'General English': english }, cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease, internetRelease, arcadeRelease, finalRelease, megaFamiliar, megaPopCulture, megaRegionalSports, megaFandomFamiliar, megaCultureLanguage, megaEverydayScreen, megaLocalPlayers, megaCreatorsScreen];
   for (const source of sources) {
     if (source === cricket) assert.equal(marked.size, 2102);
     if (source === india) assert.equal(marked.size, 2198);
@@ -65,7 +66,7 @@ test('every source answer is unique, ASCII-playable and solvable through letter 
       }
     }
   }
-  assert.equal(marked.size, 5120);
+  assert.equal(marked.size, 5280);
   assert.deepEqual(new Set(WORD_PACKS[MIXED_CATEGORY].flat().map(answerKey)), marked);
 });
 
@@ -77,5 +78,5 @@ test('difficulty adjustments keep familiar clues accessible and specialized entr
   assert.equal(tiers('General English', 'Polybutene'), 3);
   assert.equal(tiers('Gaming', 'Shovel Knight'), 1);
   assert.equal(tiers('Movies', 'Jurassic Park'), 0);
-  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [1938, 1622, 900, 660]);
+  assert.deepEqual(WORD_PACKS[MIXED_CATEGORY].map((words) => words.length), [2018, 1678, 916, 668]);
 });

@@ -15,7 +15,7 @@ export const fortyThirdBatch = {
   GUWAHATI: ['A river crossing and a temple hill help mark the entrance to much of northeastern India.', 'Assam\'s largest city sits beside the Brahmaputra and is home to the Kamakhya Temple.'],
   SHILLONG: ['A plateau city became familiar for hill views and a name comparing it to a faraway country.', 'Meghalaya\'s capital is sometimes called the Scotland of the East.'],
   BHUBANESWAR: ['An expanding state capital has an old town whose temples set a different pace.', 'The Odisha city is home to the Lingaraj Temple.'],
-  PORTBLAIR: ['The capital of a territory spread across islands has an old prison overlooking the harbour.', 'This Andaman city was officially renamed Sri Vijaya Puram and contains the Cellular Jail.'],
+  PORTBLAIR: ['The capital of a territory spread across islands has an old prison overlooking the harbour.', 'The Cellular Jail, now a national memorial, stands in this Andaman city.'],
   RAMESWARAM: ['A temple town lies on a long island whose trains must cross an arm of the sea.', 'The Tamil Nadu pilgrimage centre is on Pamban Island near the Palk Strait.'],
   SONAMARG: ['A Kashmir valley offers a route into hills that often stay white even when the meadows turn gold.', 'This destination on the Sind River is known for access to Thajiwas Glacier.'],
   HEMISNATIONALPARK: ['Snow keeps a high predator out of sight in a protected area of rocky valleys.', 'The Ladakh reserve is known for snow leopards and lies near the Indus.'],
