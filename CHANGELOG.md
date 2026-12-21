@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0-dev.0 — The Party & Performance Update (in development)
+## 1.2.0 — The Party & Performance Update
 
 - Added an ordered online keyboard queue and pending-key feedback. Gameplay updates retain active controls and full-word input.
 - Added non-repeating answer rotation, browser-local Solo history and reset, room-level history across rematches, and eligible pool counts and warnings.
@@ -24,6 +24,7 @@
 - Added 100 complete pairs for Indian Content Creators, Fast Food & Snacks, Things Everyone Knows, Emoji Phrases, and Nostalgia & Childhood. All 35 planned new categories are selectable.
 - Added 100 complete pairs for Gaming Slang, Superheroes & Villains, Indian Memes, Kannada Memes & Slang, and Cricket Memes & Nicknames.
 - Rebalanced 424 existing difficulty assignments and clarified selected clues while retaining the complete catalog.
+- The release includes 3,506 unique answers and 7,012 authored clues. The 10,000-answer expansion is deferred to a future dictionary update.
 
 ## 1.1.0-dev.0 — The Riddle Update (in development)
 
