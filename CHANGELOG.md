@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 — Lobby UI Hotfix
+
+- Aligned category selection labels and separated exclusion controls in Solo setup and the online lobby. Improved keyboard focus, search, difficulty selection and eligible-pool warnings.
+- Grouped advanced round and word-pack settings behind expandable panels and gave setup dropdowns and lobby controls more consistent sizing.
+
 ## 1.2.0 — The Party & Performance Update
 
 - Added an ordered online keyboard queue and pending-key feedback. Gameplay updates retain active controls and full-word input.

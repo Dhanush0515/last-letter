@@ -124,11 +124,16 @@ function configure() {
           ${wordFilterControls(settings)}
           <label>Lives<select name="lives">${options([4, 5, 6, 7, 8, 9, 10], settings.lives)}</select></label>
           <label>Timer<select name="seconds">${options(timers, settings.seconds, (seconds) => seconds ? `${seconds} seconds` : 'Off')}</select></label>
-          <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
-          <label>Streak scoring<select name="streaks">${options([false, true], settings.streaks, (enabled) => enabled ? 'On' : 'Off')}</select></label>
-          ${clueSettings(settings)}
-          <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
-          <label>Mix with built-in category<input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}></label>
+          <details class="word-filter-panel setup-advanced">
+            <summary>Round and word pack options</summary>
+            <div class="setup-fields">
+              <label>Full-word Guessing<select name="guessRule">${options(Object.keys(GUESS_RULES), settings.guessRule, (value) => GUESS_RULES[value])}</select></label>
+              <label>Streak scoring<select name="streaks">${options([false, true], settings.streaks, (enabled) => enabled ? 'On' : 'Off')}</select></label>
+              ${clueSettings(settings)}
+              <label>Custom word pack<select name="pack"><option value="">Built-in only</option>${packOptions(settings.pack)}</select></label>
+              <label class="setup-toggle"><input type="checkbox" name="mix" ${settings.mix ? 'checked' : ''}><span>Mix with built-in category</span></label>
+            </div>
+          </details>
         </div>
         <p id="solo-pool-count" role="status"></p>
         <button class="primary" type="submit">START ROUND <span aria-hidden="true">▶</span></button>
@@ -141,7 +146,9 @@ function configure() {
     const pack = getPacks().find(({ id }) => id === choices.get('pack'));
     const pool = buildWordPool(selectedWordFilters(form),
       pack && { ...pack, mix: choices.has('mix') });
-    form.querySelector('#solo-pool-count').textContent = poolDescription(pool.words.length, 1, pool.customFallback);
+    const count = form.querySelector('#solo-pool-count');
+    count.textContent = poolDescription(pool.words.length, 1, pool.customFallback);
+    count.classList.toggle('pool-warning', !pool.words.length || pool.customFallback);
     form.querySelector('[type=submit]').disabled = !pool.words.length;
   };
   form.addEventListener('change', updatePoolCount);

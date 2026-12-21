@@ -20,7 +20,7 @@ try {
   assert.equal(batches.size, 0);
   await page.goto(base);
   await page.getByRole('button', { name: /SOLO/ }).tap();
-  await page.locator('summary').tap();
+  await page.locator('[data-category-summary]').tap();
   await page.getByRole('button', { name: 'Clear all', exact: true }).tap();
   await page.getByRole('searchbox', { name: 'Search categories' }).fill('Karnataka');
   await page.locator('[name=categories][value="Karnataka Special"]').tap();
@@ -28,6 +28,7 @@ try {
   await page.locator('[name=difficulties][value="Easy"]').tap();
   const easy = WORD_PACKS['Karnataka Special'][0].length;
   await page.getByText(`${easy} eligible answers.`).waitFor();
+  await page.locator('.setup-advanced summary').tap();
   await page.locator('[name=readingSeconds]').selectOption('5');
   assert.equal(batches.size, 0);
   await page.getByRole('button', { name: 'START ROUND' }).tap();
