@@ -7,7 +7,7 @@ import { auditClues } from '../scripts/clue-audit.mjs';
 test('every catalog entry has two valid authored clues', () => {
   const snapshot = auditClues(dictionaryEntries, writtenClues);
   assert.deepEqual(snapshot.errors, []);
-  assert.equal(snapshot.total, 3806);
+  assert.equal(snapshot.total, 3906);
   assert.equal(snapshot.primary, clueBatches.flatMap((batch) => Object.keys(batch)).length);
   assert.equal(snapshot.secondary, snapshot.primary);
   assert.deepEqual(snapshot.missingPrimary, []);
