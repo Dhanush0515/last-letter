@@ -140,3 +140,8 @@
 - All 105 automated tests passed, covering Solo, 1v1 and all three Party modes, word rotation, power-ups, Chaos, and Second Chance. The strict clue audit, production build, local `/health`, and dependency audit passed.
 - Chromium passed desktop and touch-emulated layout checks at 1,280 px and 320 px. With 180 ms added acknowledgement latency all five rapid keys were delivered in order. Feedback p95 was 13.30 ms, and underlying acknowledgement p95 was 11.32 ms before the artificial delay. Lost-acknowledgement recovery and Solo history across reload and reset passed.
 - Render staging over HTTPS and WebSocket, physical mobile checks, and a manual screen-reader pass remain pending before public release.
+
+## Revised release scope
+
+- Target exactly 4,000 canonical answers and 8,000 authored clues. The new audit baseline was 3,506 answers. PR #8 returns to draft during the expansion.
+- Expand television, music, social media, gaming slang and emoji pools. The catalog now contains 3,606 unique answers and 7,212 authored clues. The strict audit and nine focused tests passed.
