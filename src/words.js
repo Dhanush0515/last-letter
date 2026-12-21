@@ -1,3 +1,4 @@
+import { megaLocalPlayers } from './dictionary/mega-local-players.js';
 import { megaEverydayScreen } from './dictionary/mega-everyday-screen.js';
 import { megaCultureLanguage } from './dictionary/mega-culture-language.js';
 import { megaFandomFamiliar } from './dictionary/mega-fandom-familiar.js';
@@ -52,7 +53,7 @@ for (const [index, level] of english.entries()) {
   }
 }
 
-for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease, internetRelease, arcadeRelease, finalRelease, megaFamiliar, megaPopCulture, megaRegionalSports, megaFandomFamiliar, megaCultureLanguage, megaEverydayScreen]) {
+for (const source of [cricket, india, interests, popular, general, internet, memes, culture, variety, indiaVariety, popVariety, creatorsVariety, familiarVariety, storyVariety, releaseVariety, regionalRelease, internetRelease, arcadeRelease, finalRelease, megaFamiliar, megaPopCulture, megaRegionalSports, megaFandomFamiliar, megaCultureLanguage, megaEverydayScreen, megaLocalPlayers]) {
   for (const [category, levels] of Object.entries(source)) {
     const pool = named[category] ??= DIFFICULTIES.map(() => []);
     for (const [index, level] of levels.entries()) {
